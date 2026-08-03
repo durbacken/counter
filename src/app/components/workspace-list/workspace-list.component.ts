@@ -14,7 +14,7 @@ import { AboutDialogComponent } from '../about-dialog/about-dialog.component';
 import { ConfirmDialogComponent } from '../confirm-dialog/confirm-dialog.component';
 import { TipDialogComponent } from '../tip-dialog/tip-dialog.component';
 import { FooterComponent } from '../footer/footer.component';
-import { Category, Workspace, WorkspaceMode } from '../../models/counter.model';
+import { Category, Workspace, WorkspaceMode, listItems } from '../../models/counter.model';
 
 @Component({
   selector: 'app-workspace-list',
@@ -220,7 +220,11 @@ export class WorkspaceListComponent implements OnInit, OnDestroy {
   }
 
   checkedCount(categories: Category[]): number {
-    return categories.filter(c => c.checked).length;
+    return listItems(categories).filter(c => c.checked).length;
+  }
+
+  itemCount(categories: Category[]): number {
+    return listItems(categories).length;
   }
 
   async createExample(mode: WorkspaceMode): Promise<void> {

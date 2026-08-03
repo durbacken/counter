@@ -77,8 +77,10 @@
           } @else {
             <mat-icon class="drag-handle" cdkDragHandle>drag_indicator</mat-icon>
             <div class="item-info">
-              <span class="item-name">{{ category.name }}</span>
-              @if ((workspace.mode ?? 'counter') === 'counter') {
+              <span class="item-name" [class.item-name-section]="category.isSection">{{ category.name }}</span>
+              @if (category.isSection) {
+                <span class="section-badge">Rubrik</span>
+              } @else if ((workspace.mode ?? 'counter') === 'counter') {
                 <span class="count-badge">{{ category.count }}</span>
               }
             </div>
@@ -96,6 +98,9 @@
         <input matInput [(ngModel)]="newCategoryName"
                (keydown.enter)="addCategory()"
                placeholder="Skriv namn..." autocomplete="off" />
+        @if ((workspace.mode ?? 'counter') === 'checkbox') {
+          <mat-hint>Avsluta med : för att skapa en rubrik.</mat-hint>
+        }
       </mat-form-field>
       <button mat-flat-button color="primary" class="add-btn"
               (click)="addCategory()" [disabled]="!newCategoryName.trim()">

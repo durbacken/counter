@@ -203,10 +203,18 @@ export class AdminComponent implements OnInit {
     if (!this.workspace) return;
     const name = this.editingName.trim();
     if (!name) { this.showError('Namnet får inte vara tomt.'); return; }
+    const editing = this.workspace.categories.find(c => c.id === this.editingId);
     const duplicate = this.workspace.categories.some(
-      c => c.name.toLowerCase() === name.toLowerCase() && c.id !== this.editingId
+      c => c.name.toLowerCase() === name.toLowerCase()
+        && c.id !== this.editingId
+        && !!c.isSection === !!editing?.isSection
     );
-    if (duplicate) { this.showError('Det finns redan en punkt med det namnet.'); return; }
+    if (duplicate) {
+      this.showError(editing?.isSection
+        ? 'Det finns redan en rubrik med det namnet.'
+        : 'Det finns redan en punkt med det namnet.');
+      return;
+    }
     const updated = this.workspace.categories.map(c =>
       c.id === this.editingId ? { ...c, name } : c
     );
@@ -218,20 +226,33 @@ export class AdminComponent implements OnInit {
 
   addCategory(): void {
     if (!this.workspace) return;
-    const name = this.newCategoryName.trim();
+    const raw = this.newCategoryName.trim();
+    if (!raw) return;
+    // Samma snabbväg som i checklistan: avslutande kolon skapar en rubrik.
+    const asSection = (this.workspace.mode ?? 'counter') === 'checkbox' && raw.endsWith(':');
+    const name = asSection ? raw.slice(0, -1).trim() : raw;
     if (!name) return;
     const duplicate = this.workspace.categories.some(
-      c => c.name.toLowerCase() === name.toLowerCase()
+      c => c.name.toLowerCase() === name.toLowerCase() && !!c.isSection === asSection
     );
-    if (duplicate) { this.showError('Det finns redan en punkt med det namnet.'); return; }
-    const newCategory: Category = { id: crypto.randomUUID(), name, count: 0 };
+    if (duplicate) {
+      this.showError(asSection
+        ? 'Det finns redan en rubrik med det namnet.'
+        : 'Det finns redan en punkt med det namnet.');
+      return;
+    }
+    const newCategory: Category = asSection
+      ? { id: crypto.randomUUID(), name, count: 0, isSection: true }
+      : { id: crypto.randomUUID(), name, count: 0 };
     this.workspaceService.updateCategories(this.workspaceId, [...this.workspace.categories, newCategory]);
     this.newCategoryName = '';
   }
 
   confirmDeleteCategory(category: Category): void {
     this.dialog.open(ConfirmDialogComponent, {
-      data: { title: 'Ta bort punkt', message: `Vill du ta bort "${category.name}"?` }
+      data: category.isSection
+        ? { title: 'Ta bort rubrik', message: `Vill du ta bort "${category.name}"? Punkterna under den ligger kvar.` }
+        : { title: 'Ta bort punkt', message: `Vill du ta bort "${category.name}"?` }
     }).afterClosed().subscribe(confirmed => {
       if (confirmed && this.workspace) {
         const updated = this.workspace.categories.filter(c => c.id !== category.id);

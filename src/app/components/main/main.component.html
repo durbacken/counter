@@ -1,5 +1,6 @@
 @if (workspace$ | async; as workspace) {
   @let changes = (changes$ | async) ?? [];
+  @let itemsOnly = items(workspace.categories);
   <mat-toolbar color="primary" class="toolbar">
     <button mat-icon-button (click)="goBack()" aria-label="Tillbaka">
       <mat-icon>arrow_back</mat-icon>
@@ -55,10 +56,10 @@
     </div>
   }
 
-  @if ((workspace.mode ?? 'counter') === 'checkbox' && workspace.categories.length >= HIDE_CHECKED_THRESHOLD) {
+  @if ((workspace.mode ?? 'counter') === 'checkbox' && itemsOnly.length >= HIDE_CHECKED_THRESHOLD) {
     <div class="progress-strip">
       <div class="progress-strip-row">
-        <span class="progress-strip-label">{{ progressPct(workspace.categories) }}%, {{ checkedCount(workspace.categories) }} av {{ workspace.categories.length }} klara</span>
+        <span class="progress-strip-label">{{ progressPct(workspace.categories) }}%, {{ checkedCount(workspace.categories) }} av {{ itemsOnly.length }} klara</span>
         @if (!editMode) {
           <button class="hide-checked-btn" (click)="hideChecked = !hideChecked"
                   [class.active]="hideChecked"
@@ -165,65 +166,116 @@
       <!-- ─── Checkbox mode ─────────────────────────── -->
       @if ((workspace.mode ?? 'counter') === 'checkbox') {
         <div class="category-list" cdkDropList (cdkDropListDropped)="dropCategory($event, workspace.categories)">
-          @for (category of visibleCategories(workspace.categories); track category.id; let last = $last) {
+          @for (row of listRows(workspace.categories); track row.category.id) {
+            @let category = row.category;
             <div cdkDrag [cdkDragDisabled]="!editMode">
-              <div class="category-row checkbox-row">
-                @if (editMode && editingCategoryId === category.id) {
-                  <input class="inline-edit-input"
-                         [(ngModel)]="editingCategoryName"
-                         (keydown.enter)="saveInlineEdit(workspace.categories)"
-                         (keydown.escape)="cancelInlineEdit()"
-                         autocomplete="off" />
-                  <div class="inline-edit-actions">
-                    <button mat-icon-button (click)="saveInlineEdit(workspace.categories)" aria-label="Spara">
-                      <mat-icon>check</mat-icon>
+              @if (row.isSection) {
+                <div class="section-row" [class.section-row-collapsed]="row.collapsed">
+                  @if (editMode && editingCategoryId === category.id) {
+                    <input class="inline-edit-input"
+                           [(ngModel)]="editingCategoryName"
+                           (keydown.enter)="saveInlineEdit(workspace.categories)"
+                           (keydown.escape)="cancelInlineEdit()"
+                           autocomplete="off" />
+                    <div class="inline-edit-actions">
+                      <button mat-icon-button (click)="saveInlineEdit(workspace.categories)" aria-label="Spara">
+                        <mat-icon>check</mat-icon>
+                      </button>
+                      <button mat-icon-button (click)="cancelInlineEdit()" aria-label="Avbryt">
+                        <mat-icon>close</mat-icon>
+                      </button>
+                    </div>
+                  } @else if (editMode) {
+                    <mat-icon class="drag-handle" cdkDragHandle>drag_indicator</mat-icon>
+                    <span class="section-name">{{ category.name }}</span>
+                    <span class="section-badge">Rubrik</span>
+                    <div class="inline-row-actions">
+                      <button mat-icon-button (click)="startInlineEdit(category)" aria-label="Redigera">
+                        <mat-icon>edit</mat-icon>
+                      </button>
+                      <button mat-icon-button color="warn" (click)="confirmDeleteInline(category, workspace.categories)" aria-label="Ta bort">
+                        <mat-icon>delete</mat-icon>
+                      </button>
+                    </div>
+                  } @else {
+                    <button class="section-toggle" (click)="toggleSection(category.id)"
+                            [attr.aria-expanded]="!row.collapsed"
+                            [attr.aria-label]="(row.collapsed ? 'Visa ' : 'Fäll ihop ') + category.name">
+                      <mat-icon class="section-chevron">{{ row.collapsed ? 'chevron_right' : 'expand_more' }}</mat-icon>
+                      <span class="section-name">{{ category.name }}</span>
+                      @if (row.total > 0) {
+                        <span class="section-count" [class.section-count-done]="row.checked === row.total">
+                          {{ row.checked }}/{{ row.total }}
+                        </span>
+                      }
                     </button>
-                    <button mat-icon-button (click)="cancelInlineEdit()" aria-label="Avbryt">
-                      <mat-icon>close</mat-icon>
-                    </button>
-                  </div>
-                } @else if (editMode) {
-                  <mat-icon class="drag-handle" cdkDragHandle>drag_indicator</mat-icon>
-                  <mat-icon class="edit-checked-indicator">{{ category.checked ? 'check_box' : 'check_box_outline_blank' }}</mat-icon>
-                  <span class="category-name" [class.edit-checked]="category.checked">{{ category.name }}</span>
-                  <div class="inline-row-actions">
-                    <button mat-icon-button (click)="startInlineEdit(category)" aria-label="Redigera">
-                      <mat-icon>edit</mat-icon>
-                    </button>
-                    <button mat-icon-button color="warn" (click)="confirmDeleteInline(category, workspace.categories)" aria-label="Ta bort">
-                      <mat-icon>delete</mat-icon>
-                    </button>
-                  </div>
-                } @else {
-                  <div class="category-info">
-                    <mat-checkbox
-                      [checked]="category.checked ?? false"
-                      (change)="toggleCheck(category)"
-                      class="category-checkbox">
-                      {{ category.name }}
-                    </mat-checkbox>
-                    @let lc = lastChangeFor(category.id, changes);
-                    @if (lc) {
-                      <span class="last-change checkbox-last-change">{{ shortEmail(lc.userEmail) }} · {{ timeAgo(lc.timestamp) }}</span>
-                    }
-                  </div>
-                }
-              </div>
-              @if (!last) { <mat-divider /> }
+                  }
+                </div>
+              } @else {
+                <div class="category-row checkbox-row">
+                  @if (editMode && editingCategoryId === category.id) {
+                    <input class="inline-edit-input"
+                           [(ngModel)]="editingCategoryName"
+                           (keydown.enter)="saveInlineEdit(workspace.categories)"
+                           (keydown.escape)="cancelInlineEdit()"
+                           autocomplete="off" />
+                    <div class="inline-edit-actions">
+                      <button mat-icon-button (click)="saveInlineEdit(workspace.categories)" aria-label="Spara">
+                        <mat-icon>check</mat-icon>
+                      </button>
+                      <button mat-icon-button (click)="cancelInlineEdit()" aria-label="Avbryt">
+                        <mat-icon>close</mat-icon>
+                      </button>
+                    </div>
+                  } @else if (editMode) {
+                    <mat-icon class="drag-handle" cdkDragHandle>drag_indicator</mat-icon>
+                    <mat-icon class="edit-checked-indicator">{{ category.checked ? 'check_box' : 'check_box_outline_blank' }}</mat-icon>
+                    <span class="category-name" [class.edit-checked]="category.checked">{{ category.name }}</span>
+                    <div class="inline-row-actions">
+                      <button mat-icon-button (click)="startInlineEdit(category)" aria-label="Redigera">
+                        <mat-icon>edit</mat-icon>
+                      </button>
+                      <button mat-icon-button color="warn" (click)="confirmDeleteInline(category, workspace.categories)" aria-label="Ta bort">
+                        <mat-icon>delete</mat-icon>
+                      </button>
+                    </div>
+                  } @else {
+                    <div class="category-info">
+                      <mat-checkbox
+                        [checked]="category.checked ?? false"
+                        (change)="toggleCheck(category)"
+                        class="category-checkbox">
+                        {{ category.name }}
+                      </mat-checkbox>
+                      @let lc = lastChangeFor(category.id, changes);
+                      @if (lc) {
+                        <span class="last-change checkbox-last-change">{{ shortEmail(lc.userEmail) }} · {{ timeAgo(lc.timestamp) }}</span>
+                      }
+                    </div>
+                  }
+                </div>
+              }
+              @if (row.showDivider) { <mat-divider /> }
             </div>
           }
           @if (editMode) {
             <mat-divider />
             <div class="inline-add-row">
               <input class="inline-add-input" [(ngModel)]="newInlineCategoryName"
-                     (keydown.enter)="addInlineCategory(workspace.categories)"
+                     (keydown.enter)="addInlineCategory(workspace.categories, true)"
                      placeholder="Ny punkt…" autocomplete="off" />
+              <button mat-button class="add-section-btn"
+                      [disabled]="!newInlineCategoryName.trim()"
+                      (click)="addInlineSection(workspace.categories)">
+                Rubrik
+              </button>
               <button mat-icon-button color="primary"
                       [disabled]="!newInlineCategoryName.trim()"
-                      (click)="addInlineCategory(workspace.categories)">
+                      (click)="addInlineCategory(workspace.categories, true)">
                 <mat-icon>add</mat-icon>
               </button>
             </div>
+            <p class="add-hint">Avsluta med <strong>:</strong> för att skapa en rubrik.</p>
           }
         </div>
       }
@@ -258,10 +310,10 @@
         <div class="progress-summary" [class.complete]="progressPct(workspace.categories) === 100">
           <p class="progress-message">{{ progressMessage(workspace.categories) }}</p>
           @if (progressPct(workspace.categories) === 100) {
-            <p class="complete-sub">Alla {{ workspace.categories.length }} uppgifter avklarade</p>
+            <p class="complete-sub">Alla {{ itemsOnly.length }} uppgifter avklarade</p>
           } @else {
             <div class="progress-label">
-              <span>{{ checkedCount(workspace.categories) }} av {{ workspace.categories.length }} klara</span>
+              <span>{{ checkedCount(workspace.categories) }} av {{ itemsOnly.length }} klara</span>
               <span class="progress-pct">{{ progressPct(workspace.categories) }}%</span>
             </div>
             <mat-progress-bar
@@ -273,7 +325,7 @@
 
       @if (workspace.enableHistory) {
         <app-change-history
-          [categories]="workspace.categories"
+          [categories]="itemsOnly"
           [changes]="(changes$ | async) ?? []"
           [showComments]="workspace.enableComments ?? false" />
       }

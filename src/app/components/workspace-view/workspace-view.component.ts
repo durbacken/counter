@@ -8,7 +8,7 @@ import { MatDividerModule } from '@angular/material/divider';
 import { MatCheckboxModule } from '@angular/material/checkbox';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { WorkspaceService } from '../../services/workspace.service';
-import { Category, Workspace } from '../../models/counter.model';
+import { Category, Workspace, listItems } from '../../models/counter.model';
 
 interface ViewState {
   workspace: Workspace | null;
@@ -47,17 +47,27 @@ interface ViewState {
             } @else {
               <div class="category-list">
                 @for (cat of ws.categories; track cat.id; let last = $last) {
-                  <div class="category-row checkbox-row">
-                    <mat-checkbox [checked]="cat.checked ?? false" [disabled]="true" class="cat-checkbox">
-                      {{ cat.name }}
-                    </mat-checkbox>
-                  </div>
-                  @if (!last) { <mat-divider /> }
+                  @if (cat.isSection) {
+                    <div class="section-row">
+                      <span class="section-name">{{ cat.name }}</span>
+                      @let sp = sectionProgress(ws.categories, cat);
+                      @if (sp.total > 0) {
+                        <span class="section-count">{{ sp.checked }}/{{ sp.total }}</span>
+                      }
+                    </div>
+                  } @else {
+                    <div class="category-row checkbox-row">
+                      <mat-checkbox [checked]="cat.checked ?? false" [disabled]="true" class="cat-checkbox">
+                        {{ cat.name }}
+                      </mat-checkbox>
+                    </div>
+                    @if (!last) { <mat-divider /> }
+                  }
                 }
               </div>
               <div class="progress-summary">
                 <div class="progress-label">
-                  <span>{{ checkedCount(ws.categories) }} av {{ ws.categories.length }} klara</span>
+                  <span>{{ checkedCount(ws.categories) }} av {{ itemCount(ws.categories) }} klara</span>
                   <span class="progress-pct">{{ progressPct(ws.categories) }}%</span>
                 </div>
                 <mat-progress-bar mode="determinate" [value]="progressPct(ws.categories)" />
@@ -138,6 +148,37 @@ interface ViewState {
       min-height: 56px;
 
       &.checkbox-row { padding: 12px 16px; }
+    }
+
+    .section-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 0 16px;
+      min-height: 44px;
+      background: var(--surface-variant);
+      border-top: 1px solid var(--divider);
+      border-bottom: 1px solid var(--divider);
+
+      &:first-child { border-top: none; }
+
+      .section-name {
+        flex: 1;
+        min-width: 0;
+        font-size: 12px;
+        font-weight: 700;
+        letter-spacing: 0.06em;
+        text-transform: uppercase;
+        color: var(--text-secondary);
+        word-break: break-word;
+      }
+
+      .section-count {
+        font-size: 12px;
+        font-variant-numeric: tabular-nums;
+        color: var(--text-secondary);
+        flex-shrink: 0;
+      }
     }
 
     .cat-name {
@@ -224,11 +265,34 @@ export class WorkspaceViewComponent {
   );
 
   checkedCount(categories: Category[]): number {
-    return categories.filter(c => c.checked).length;
+    return listItems(categories).filter(c => c.checked).length;
+  }
+
+  itemCount(categories: Category[]): number {
+    return listItems(categories).length;
   }
 
   progressPct(categories: Category[]): number {
-    if (!categories.length) return 0;
-    return Math.round(this.checkedCount(categories) / categories.length * 100);
+    const total = this.itemCount(categories);
+    if (!total) return 0;
+    return Math.round(this.checkedCount(categories) / total * 100);
+  }
+
+  /** Punkter och avbockade i gruppen som börjar på den här rubriken. */
+  sectionProgress(categories: Category[], section: Category): { checked: number; total: number } {
+    let checked = 0;
+    let total = 0;
+    let inside = false;
+    for (const c of categories) {
+      if (c.isSection) {
+        if (inside) break;
+        inside = c.id === section.id;
+        continue;
+      }
+      if (!inside) continue;
+      total++;
+      if (c.checked) checked++;
+    }
+    return { checked, total };
   }
 }

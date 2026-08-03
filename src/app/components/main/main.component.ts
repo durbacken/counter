@@ -25,7 +25,17 @@ import { ShareDialogComponent } from '../share-dialog/share-dialog.component';
 import { CommentDialogComponent } from '../comment-dialog/comment-dialog.component';
 import { ChangeHistoryComponent } from '../change-history/change-history.component';
 import { FooterComponent } from '../footer/footer.component';
-import { Category, ChangeEvent, ChangeType, Workspace } from '../../models/counter.model';
+import { Category, ChangeEvent, ChangeType, Workspace, listItems } from '../../models/counter.model';
+
+/** En rad i checklistan — antingen en punkt eller en rubrik med sin delsumma. */
+interface ListRow {
+  category: Category;
+  isSection: boolean;
+  checked: number;
+  total: number;
+  collapsed: boolean;
+  showDivider: boolean;
+}
 
 @Component({
   selector: 'app-comment-snackbar',
@@ -102,9 +112,114 @@ export class MainComponent {
 
   readonly HIDE_CHECKED_THRESHOLD = 5;
 
+  /** Punkterna utan rubrikrader. */
+  items(categories: Category[]): Category[] {
+    return listItems(categories);
+  }
+
+  // ─── Rubriker / grupper ─────────────────────────────────
+
+  private collapsedForId: string | null = null;
+  private collapsedIds = new Set<string>();
+
+  /** Ihopfällda rubriker är en vy-inställning per enhet, inte data — därför localStorage. */
+  private get collapsed(): Set<string> {
+    const id = this.workspaceId;
+    if (this.collapsedForId !== id) {
+      this.collapsedForId = id;
+      this.collapsedIds = this.readCollapsed(id);
+    }
+    return this.collapsedIds;
+  }
+
+  private readCollapsed(workspaceId: string): Set<string> {
+    try {
+      const raw = localStorage.getItem(`collapsed_${workspaceId}`);
+      return new Set(raw ? JSON.parse(raw) as string[] : []);
+    } catch {
+      return new Set();
+    }
+  }
+
+  private writeCollapsed(): void {
+    try {
+      localStorage.setItem(`collapsed_${this.workspaceId}`, JSON.stringify([...this.collapsedIds]));
+    } catch {
+      // localStorage kan vara blockerad (privat läge) — ihopfällt läge är inte kritiskt att spara.
+    }
+  }
+
+  isCollapsed(sectionId: string): boolean {
+    return this.collapsed.has(sectionId);
+  }
+
+  toggleSection(sectionId: string): void {
+    navigator.vibrate?.(10);
+    const collapsed = this.collapsed;
+    if (collapsed.has(sectionId)) collapsed.delete(sectionId);
+    else collapsed.add(sectionId);
+    this.writeCollapsed();
+  }
+
+  /** Punkter och avbockade i gruppen som börjar på den här rubriken. */
+  sectionProgress(categories: Category[], section: Category): { checked: number; total: number } {
+    let checked = 0;
+    let total = 0;
+    let inside = false;
+    for (const c of categories) {
+      if (c.isSection) {
+        if (inside) break;
+        inside = c.id === section.id;
+        continue;
+      }
+      if (!inside) continue;
+      total++;
+      if (c.checked) checked++;
+    }
+    return { checked, total };
+  }
+
   visibleCategories(categories: Category[]): Category[] {
+    // I redigeringsläget måste raderna ligga 1:1 mot arrayen — annars pekar drag-index fel.
     if (this.editMode) return categories;
-    return this.hideChecked ? categories.filter(c => !c.checked) : categories;
+
+    const shown: Category[] = [];
+    let section: Category | null = null;
+    for (const c of categories) {
+      if (c.isSection) { section = c; shown.push(c); continue; }
+      if (section && this.isCollapsed(section.id)) continue;
+      if (this.hideChecked && c.checked) continue;
+      shown.push(c);
+    }
+    if (!this.hideChecked) return shown;
+
+    // Med "Dölj avklarade" på försvinner även rubriken när hela gruppen är klar.
+    return shown.filter((c, i) => {
+      if (!c.isSection || this.isCollapsed(c.id)) return true;
+      const next = shown[i + 1];
+      if (next && !next.isSection) return true;
+      return this.sectionProgress(categories, c).total === 0;
+    });
+  }
+
+  /** Raderna för checklistan, med rubrikernas delsummor och avdelare uträknade. */
+  listRows(categories: Category[]): ListRow[] {
+    const shown = this.visibleCategories(categories);
+    return shown.map((category, i) => {
+      const next = shown[i + 1];
+      if (category.isSection) {
+        const { checked, total } = this.sectionProgress(categories, category);
+        return {
+          category, isSection: true, checked, total,
+          collapsed: this.isCollapsed(category.id),
+          showDivider: false,
+        };
+      }
+      return {
+        category, isSection: false, checked: 0, total: 0, collapsed: false,
+        showDivider: !!next && !next.isSection,
+      };
+    });
   }
 
   // ─── Add categories panel ───────────────────────────────
@@ -273,12 +388,27 @@ export class MainComponent {
     this.editingCategoryName = '';
   }
 
-  addInlineCategory(categories: Category[]): void {
-    const name = this.newInlineCategoryName.trim();
+  addInlineCategory(categories: Category[], allowSections = false): void {
+    const raw = this.newInlineCategoryName.trim();
+    if (!raw) return;
+    // Avslutande kolon skapar en rubrik — snabbvägen när man slår in hela listan.
+    const asSection = allowSections && raw.endsWith(':');
+    const name = asSection ? raw.slice(0, -1).trim() : raw;
     if (!name) return;
-    const newCategory: Category = { id: crypto.randomUUID(), name, count: 0 };
+    const newCategory: Category = asSection
+      ? { id: crypto.randomUUID(), name, count: 0, isSection: true }
+      : { id: crypto.randomUUID(), name, count: 0 };
     const updated = [...categories, newCategory];
     this.workspaceService.updateCategories(this.workspaceId, updated);
+    this.newInlineCategoryName = '';
+  }
+
+  /** "Rubrik"-knappen — samma resultat som att avsluta med kolon. */
+  addInlineSection(categories: Category[]): void {
+    const name = this.newInlineCategoryName.trim().replace(/:$/, '').trim();
+    if (!name) return;
+    const section: Category = { id: crypto.randomUUID(), name, count: 0, isSection: true };
+    this.workspaceService.updateCategories(this.workspaceId, [...categories, section]);
     this.newInlineCategoryName = '';
   }
 
@@ -291,11 +421,14 @@ export class MainComponent {
 
   confirmDeleteInline(category: Category, categories: Category[]): void {
     this.dialog.open(ConfirmDialogComponent, {
-      data: { title: 'Ta bort punkt', message: `Ta bort "${category.name}"?` }
+      data: category.isSection
+        ? { title: 'Ta bort rubrik', message: `Ta bort "${category.name}"? Punkterna under den ligger kvar.` }
+        : { title: 'Ta bort punkt', message: `Ta bort "${category.name}"?` }
     }).afterClosed().subscribe(confirmed => {
       if (!confirmed) return;
       const updated = categories.filter(c => c.id !== category.id);
       this.workspaceService.updateCategories(this.workspaceId, updated);
+      if (category.isSection && this.collapsed.delete(category.id)) this.writeCollapsed();
     });
   }
 
@@ -414,19 +547,21 @@ export class MainComponent {
   }
 
   hasValues(workspace: Workspace): boolean {
+    const items = listItems(workspace.categories);
     if ((workspace.mode ?? 'counter') === 'checkbox') {
-      return workspace.categories.some(c => c.checked);
+      return items.some(c => c.checked);
     }
-    return workspace.categories.some(c => c.count > 0);
+    return items.some(c => c.count > 0);
   }
 
   checkedCount(categories: Category[]): number {
-    return categories.filter(c => c.checked).length;
+    return listItems(categories).filter(c => c.checked).length;
   }
 
   progressPct(categories: Category[]): number {
-    if (!categories.length) return 0;
-    return Math.round(this.checkedCount(categories) / categories.length * 100);
+    const total = listItems(categories).length;
+    if (!total) return 0;
+    return Math.round(this.checkedCount(categories) / total * 100);
   }
 
   progressMessage(categories: Category[]): string {
@@ -460,7 +595,7 @@ export class MainComponent {
       if (!user) return;
       await this.workspaceService.reset(this.workspaceId, workspace.categories);
       const isCheckbox = (workspace.mode ?? 'counter') === 'checkbox';
-      const affected = workspace.categories.filter(c =>
+      const affected = listItems(workspace.categories).filter(c =>
         isCheckbox ? (c.checked ?? false) : (c.count ?? 0) > 0
       );
       await Promise.all(affected.map(c =>
@@ -532,6 +667,7 @@ export class MainComponent {
     const W = 400;
     const PAD = 24;
     const ROW = 44;
+    const SECTION_ROW = 40;
     const BOX = 20;
     const TITLE_H = 76;
     const FOOTER_H = 40;
@@ -542,9 +678,14 @@ export class MainComponent {
       ? this.drawNotesText(tempCtx, workspace.notes, 0, 0, maxTextW, false) + 12
       : 0;
 
+    const items = listItems(workspace.categories);
+    const sectionCount = workspace.categories.length - items.length;
+
     const canvas = document.createElement('canvas');
     canvas.width = W;
-    canvas.height = PAD + TITLE_H + notesH + workspace.categories.length * ROW + FOOTER_H + PAD;
+    canvas.height = PAD + TITLE_H + notesH
+      + items.length * ROW + sectionCount * SECTION_ROW
+      + FOOTER_H + PAD;
 
     const ctx = canvas.getContext('2d')!;
     ctx.fillStyle = '#ffffff';
@@ -558,8 +699,8 @@ export class MainComponent {
     ctx.fillText(workspace.title, PAD, y + 20);
 
     // Progress line
-    const checked = workspace.categories.filter(c => c.checked).length;
-    const total = workspace.categories.length;
+    const checked = items.filter(c => c.checked).length;
+    const total = items.length;
     const pct = total > 0 ? Math.round(checked / total * 100) : 0;
     ctx.fillStyle = '#757575';
     ctx.font = '13px system-ui, sans-serif';
@@ -588,6 +729,28 @@ export class MainComponent {
 
     // Category rows
     for (const cat of workspace.categories) {
+      if (cat.isSection) {
+        const { checked: sChecked, total: sTotal } = this.sectionProgress(workspace.categories, cat);
+        const baseline = y + SECTION_ROW - 14;
+        ctx.font = 'bold 12px system-ui, sans-serif';
+        ctx.fillStyle = '#616161';
+        ctx.fillText(cat.name.toUpperCase(), PAD, baseline);
+        if (sTotal > 0) {
+          ctx.font = '11px system-ui, sans-serif';
+          ctx.fillStyle = '#9e9e9e';
+          const meta = `${sChecked}/${sTotal}`;
+          ctx.fillText(meta, W - PAD - ctx.measureText(meta).width, baseline);
+        }
+        ctx.strokeStyle = '#e0e0e0';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(PAD, y + SECTION_ROW - 5);
+        ctx.lineTo(W - PAD, y + SECTION_ROW - 5);
+        ctx.stroke();
+        y += SECTION_ROW;
+        continue;
+      }
+
       const boxY = y + (ROW - BOX) / 2;
 
       if (cat.checked) {

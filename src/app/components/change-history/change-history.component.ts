@@ -2,7 +2,7 @@ import { Component, Input, OnChanges } from '@angular/core';
 import { DatePipe } from '@angular/common';
 import { MatExpansionModule } from '@angular/material/expansion';
 import { MatIconModule } from '@angular/material/icon';
-import { Category, ChangeEvent, ChangeType } from '../../models/counter.model';
+import { Category, ChangeEvent, ChangeType, listItems } from '../../models/counter.model';
 
 interface CategoryHistory {
   category: Category;
@@ -24,7 +24,7 @@ export class ChangeHistoryComponent implements OnChanges {
   categoryHistories: CategoryHistory[] = [];
 
   ngOnChanges(): void {
-    this.categoryHistories = this.categories
+    this.categoryHistories = listItems(this.categories)
       .map(cat => {
         const changes = this.changes.filter(c => c.categoryId === cat.id);
         return {

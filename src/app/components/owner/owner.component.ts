@@ -9,7 +9,7 @@ import { MatCardModule } from '@angular/material/card';
 import { MatDividerModule } from '@angular/material/divider';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { AuthService } from '../../services/auth.service';
-import { Workspace } from '../../models/counter.model';
+import { Workspace, listItems } from '../../models/counter.model';
 
 const ADMIN_EMAILS = [
   'tobias.sjobeck@gmail.com',
@@ -152,7 +152,7 @@ export class OwnerComponent implements OnInit {
             id: ws.id,
             title: ws.title,
             mode: (ws.mode ?? 'counter') as 'counter' | 'checkbox',
-            categories: ws.categories?.length ?? 0,
+            categories: listItems(ws.categories ?? []).length,
             isOwner: ws.ownerId === user.uid,
             lastActivityAt: userWsActivity?.get(ws.id) ?? null,
           }))

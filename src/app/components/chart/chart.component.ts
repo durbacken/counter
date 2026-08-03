@@ -6,7 +6,7 @@ import {
   Chart, BarController, BarElement,
   CategoryScale, LinearScale, Title, Tooltip
 } from 'chart.js';
-import { Workspace } from '../../models/counter.model';
+import { Category, Workspace, listItems } from '../../models/counter.model';
 
 Chart.register(BarController, BarElement, CategoryScale, LinearScale, Title, Tooltip);
 
@@ -39,10 +39,15 @@ export class ChartComponent implements OnInit, OnChanges, OnDestroy {
   private darkMql = window.matchMedia('(prefers-color-scheme: dark)');
   private darkMqlListener = () => { if (this.chart) this.refreshChart(); };
 
+  /** Rubrikrader hör inte hemma i diagrammet. */
+  private get cats(): Category[] {
+    return listItems(this.data.categories);
+  }
+
   get chartHeight(): number {
     const BAR_HEIGHT = 36;
     const OVERHEAD = 80;
-    return Math.max(200, this.data.categories.length * BAR_HEIGHT + OVERHEAD);
+    return Math.max(200, this.cats.length * BAR_HEIGHT + OVERHEAD);
   }
 
   ngOnInit(): void {
@@ -90,17 +95,18 @@ export class ChartComponent implements OnInit, OnChanges, OnDestroy {
 
   private buildData() {
     const dark = prefersDark();
-    const labels = this.data.categories.map(c => this.truncateLabel(c.name));
+    const cats = this.cats;
+    const labels = cats.map(c => this.truncateLabel(c.name));
 
     if (this.isCheckbox) {
       return {
         labels,
         datasets: [{
-          data: this.data.categories.map(() => 1),
-          backgroundColor: this.data.categories.map(c =>
+          data: cats.map(() => 1),
+          backgroundColor: cats.map(c =>
             c.checked ? '#4caf50' : (dark ? '#424242' : '#e0e0e0')
           ),
-          borderColor: this.data.categories.map(c =>
+          borderColor: cats.map(c =>
             c.checked ? '#388e3c' : (dark ? '#616161' : '#bdbdbd')
           ),
           borderWidth: 1,
@@ -109,11 +115,11 @@ export class ChartComponent implements OnInit, OnChanges, OnDestroy {
       };
     }
 
-    const colors = this.data.categories.map((_, i) => categoryColor(i));
+    const colors = cats.map((_, i) => categoryColor(i));
     return {
       labels,
       datasets: [{
-        data: this.data.categories.map(c => c.count),
+        data: cats.map(c => c.count),
         backgroundColor: colors,
         borderColor: colors.map(c => c.replace('55%', '40%')),
         borderWidth: 1,
@@ -129,8 +135,8 @@ export class ChartComponent implements OnInit, OnChanges, OnDestroy {
     const tickColor = dark ? '#9e9e9e' : '#757575';
 
     if (this.isCheckbox) {
-      const checked = this.data.categories.filter(c => c.checked).length;
-      const total = this.data.categories.length;
+      const checked = this.cats.filter(c => c.checked).length;
+      const total = this.cats.length;
       return {
         indexAxis: 'y' as const,
         responsive: true,
@@ -156,7 +162,7 @@ export class ChartComponent implements OnInit, OnChanges, OnDestroy {
       };
     }
 
-    const categories = this.data.categories;
+    const categories = this.cats;
     return {
       indexAxis: 'y' as const,
       responsive: true,

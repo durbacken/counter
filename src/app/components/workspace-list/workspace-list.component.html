@@ -179,12 +179,12 @@
                     @if ((ws.mode ?? 'counter') === 'checkbox') {
                       <span>
                         <mat-icon class="meta-icon">check_box</mat-icon>
-                        {{ checkedCount(ws.categories) }} av {{ ws.categories.length }} klara
+                        {{ checkedCount(ws.categories) }} av {{ itemCount(ws.categories) }} klara
                       </span>
                     } @else {
                       <span>
                         <mat-icon class="meta-icon">tag</mat-icon>
-                        {{ ws.categories.length }} punkter
+                        {{ itemCount(ws.categories) }} punkter
                       </span>
                     }
                     <span>

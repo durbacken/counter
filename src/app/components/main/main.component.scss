@@ -186,6 +186,98 @@
   margin-bottom: 16px;
 }
 
+/* ─── Rubrikrader (grupper) ─────────────────────────── */
+.section-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 16px;
+  min-height: 44px;
+  background: var(--surface-variant);
+  border-top: 1px solid var(--divider);
+  border-bottom: 1px solid var(--divider);
+
+  &:first-child { border-top: none; }
+
+  .section-name {
+    flex: 1;
+    min-width: 0;
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--text-secondary);
+    text-align: left;
+    word-break: break-word;
+  }
+
+  .section-badge {
+    font-size: 10px;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--text-secondary);
+    border: 1px solid var(--divider);
+    border-radius: 10px;
+    padding: 1px 6px;
+    flex-shrink: 0;
+  }
+
+  .section-toggle {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex: 1;
+    min-width: 0;
+    background: none;
+    border: none;
+    cursor: pointer;
+    font-family: inherit;
+    padding: 10px 0;
+    margin: 0 -4px;
+    color: inherit;
+    text-align: left;
+  }
+
+  .section-chevron {
+    font-size: 20px;
+    width: 20px;
+    height: 20px;
+    color: var(--text-secondary);
+    flex-shrink: 0;
+  }
+
+  .section-count {
+    font-size: 12px;
+    font-variant-numeric: tabular-nums;
+    color: var(--text-secondary);
+    flex-shrink: 0;
+
+    &.section-count-done {
+      color: #4caf50;
+      font-weight: 600;
+    }
+  }
+
+  &.section-row-collapsed .section-name { opacity: 0.75; }
+}
+
+.add-hint {
+  font-size: 11px;
+  color: var(--text-secondary);
+  margin: 0;
+  padding: 0 16px 10px;
+
+  strong { font-weight: 700; }
+}
+
+.add-section-btn {
+  flex-shrink: 0;
+  font-size: 12px;
+  min-width: 0;
+  padding: 0 8px;
+  color: var(--text-secondary);
+}
+
 .category-row {
   display: flex;
   align-items: center;
@@ -542,7 +634,8 @@
 
 .cdk-drag-animating { transition: transform 200ms ease; }
 
-.category-list.cdk-drop-list-dragging .category-row:not(.cdk-drag-placeholder) {
+.category-list.cdk-drop-list-dragging .category-row:not(.cdk-drag-placeholder),
+.category-list.cdk-drop-list-dragging .section-row:not(.cdk-drag-placeholder) {
   transition: transform 200ms ease;
 }
 

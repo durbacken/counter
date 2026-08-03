@@ -5,6 +5,13 @@ export interface Category {
   name: string;
   count: number;       // used in counter mode
   checked?: boolean;   // used in checkbox mode
+  /** Rubrikrad — grupperar punkterna under sig fram till nästa rubrik. Kan inte bockas av. */
+  isSection?: boolean;
+}
+
+/** Punkterna i en lista utan rubrikrader. Allt som räknas ska räknas på denna. */
+export function listItems(categories: Category[]): Category[] {
+  return categories.filter(c => !c.isSection);
 }
 
 export interface Workspace {
