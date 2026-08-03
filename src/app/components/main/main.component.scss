@@ -39,12 +39,27 @@
   .progress-strip-label {
     font-size: 13px;
     color: var(--text-secondary);
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
 
-  .hide-checked-btn {
+  /* Två toggles ryms sida vid sida på en 375 px-skärm; etiketten kortas av
+     först eftersom samma siffror står i progress-baren och sammanfattningen. */
+  .strip-actions {
     display: flex;
     align-items: center;
-    gap: 4px;
+    gap: 12px;
+    flex-shrink: 0;
+    margin-left: 8px;
+  }
+
+  .strip-btn {
+    display: flex;
+    align-items: center;
+    gap: 3px;
     background: none;
     border: none;
     cursor: pointer;
@@ -54,6 +69,7 @@
     padding: 0;
     line-height: 1;
     flex-shrink: 0;
+    white-space: nowrap;
 
     mat-icon { font-size: 16px; width: 16px; height: 16px; }
 
@@ -184,6 +200,31 @@
   box-shadow: var(--shadow);
   overflow: hidden;
   margin-bottom: 16px;
+}
+
+/* ─── Kompakt vy ─────────────────────────────────────
+   Bara täthet: kryssruta, text och rubriker blir kvar, "senast ändrad"
+   döljs i templaten. Läggs aldrig på i redigeringsläget, där raderna har
+   draghandtag och åtgärdsknappar som behöver utrymmet. */
+.category-list.compact {
+  .category-row.checkbox-row {
+    padding: 0 16px;
+    min-height: 40px;
+  }
+
+  .category-checkbox {
+    font-size: 15px;
+    /* Krymper Materials touch-lager så raden kan bli smalare. Hela radbredden
+       är fortfarande klickbar via etiketten, så träffytan blir ~40 px hög. */
+    --mdc-checkbox-state-layer-size: 34px;
+  }
+
+  .section-row {
+    min-height: 32px;
+
+    .section-toggle { padding: 6px 0; }
+    .section-name { font-size: 11px; }
+  }
 }
 
 /* ─── Rubrikrader (grupper) ─────────────────────────── */

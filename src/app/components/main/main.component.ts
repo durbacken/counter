@@ -153,6 +153,35 @@ export class MainComponent {
     return this.collapsed.has(sectionId);
   }
 
+  // ─── Kompakt läge ───────────────────────────────────────
+  // Display density, så den sparas globalt och inte per workspace: sätt en
+  // gång och alla långa listor följer med. Ihopfällda rubriker är per
+  // workspace eftersom de refererar specifika rubrik-id:n.
+  private compactLoaded = false;
+  private compactValue = false;
+
+  get compactView(): boolean {
+    if (!this.compactLoaded) {
+      this.compactLoaded = true;
+      try {
+        this.compactValue = localStorage.getItem('compactView') === '1';
+      } catch {
+        this.compactValue = false;
+      }
+    }
+    return this.compactValue;
+  }
+
+  toggleCompact(): void {
+    navigator.vibrate?.(10);
+    this.compactValue = !this.compactView;
+    try {
+      localStorage.setItem('compactView', this.compactValue ? '1' : '0');
+    } catch {
+      // Privat läge kan blockera localStorage — läget gäller ändå för sessionen.
+    }
+  }
+
   toggleSection(sectionId: string): void {
     navigator.vibrate?.(10);
     const collapsed = this.collapsed;

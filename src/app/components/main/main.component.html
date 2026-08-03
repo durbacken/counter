@@ -61,12 +61,22 @@
       <div class="progress-strip-row">
         <span class="progress-strip-label">{{ progressPct(workspace.categories) }}%, {{ checkedCount(workspace.categories) }} av {{ itemsOnly.length }} klara</span>
         @if (!editMode) {
-          <button class="hide-checked-btn" (click)="hideChecked = !hideChecked"
-                  [class.active]="hideChecked"
-                  [attr.aria-label]="hideChecked ? 'Visa alla' : 'Dölj avklarade'">
-            <mat-icon>{{ hideChecked ? 'visibility' : 'visibility_off' }}</mat-icon>
-            {{ hideChecked ? 'Visa alla' : 'Dölj avklarade' }}
-          </button>
+          <div class="strip-actions">
+            <button class="strip-btn" (click)="toggleCompact()"
+                    [class.active]="compactView"
+                    [attr.aria-pressed]="compactView"
+                    [attr.aria-label]="compactView ? 'Normal vy' : 'Kompakt vy'">
+              <mat-icon>{{ compactView ? 'density_medium' : 'density_small' }}</mat-icon>
+              Kompakt
+            </button>
+            <button class="strip-btn" (click)="hideChecked = !hideChecked"
+                    [class.active]="hideChecked"
+                    [attr.aria-pressed]="hideChecked"
+                    [attr.aria-label]="hideChecked ? 'Visa alla' : 'Dölj avklarade'">
+              <mat-icon>{{ hideChecked ? 'visibility' : 'visibility_off' }}</mat-icon>
+              {{ hideChecked ? 'Visa alla' : 'Dölj klara' }}
+            </button>
+          </div>
         }
       </div>
       <mat-progress-bar class="progress-strip-bar" mode="determinate" [value]="progressPct(workspace.categories)" />
@@ -165,7 +175,8 @@
 
       <!-- ─── Checkbox mode ─────────────────────────── -->
       @if ((workspace.mode ?? 'counter') === 'checkbox') {
-        <div class="category-list" cdkDropList (cdkDropListDropped)="dropCategory($event, workspace.categories)">
+        <div class="category-list" [class.compact]="compactView && !editMode"
+             cdkDropList (cdkDropListDropped)="dropCategory($event, workspace.categories)">
           @for (row of listRows(workspace.categories); track row.category.id) {
             @let category = row.category;
             <div cdkDrag [cdkDragDisabled]="!editMode">
@@ -247,9 +258,11 @@
                         class="category-checkbox">
                         {{ category.name }}
                       </mat-checkbox>
-                      @let lc = lastChangeFor(category.id, changes);
-                      @if (lc) {
-                        <span class="last-change checkbox-last-change">{{ shortEmail(lc.userEmail) }} · {{ timeAgo(lc.timestamp) }}</span>
+                      @if (!compactView) {
+                        @let lc = lastChangeFor(category.id, changes);
+                        @if (lc) {
+                          <span class="last-change checkbox-last-change">{{ shortEmail(lc.userEmail) }} · {{ timeAgo(lc.timestamp) }}</span>
+                        }
                       }
                     </div>
                   }
