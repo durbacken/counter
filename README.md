@@ -150,7 +150,29 @@ Vercel builds and deploys automatically on every push to `main`. Live at **https
 | Output directory | `dist/counter/browser` |
 | Config | `vercel.json` |
 
-The `package-lock.json` and `.npmrc` are **not committed** — they contain corporate Nexus registry URLs.
+### The lockfile and the Nexus registry
+
+`.npmrc` is **not committed** — it points at the corporate Nexus registry.
+
+`package-lock.json` **is** committed, and every `resolved` URL in it points at `registry.npmjs.org`. It has to stay that way: CI has no access to Nexus, and the internal hostname should not be published.
+
+⚠️ **A local `npm install` rewrites those URLs back to `nexus.4cstrategies.com`.** Do not commit that. After running `npm install`, either check out the lockfile again:
+
+```bash
+git checkout -- package-lock.json
+```
+
+or, if the dependency change was intentional and must be kept, rewrite the hosts before committing:
+
+```bash
+node -e "const f='package-lock.json',s=require('fs');s.writeFileSync(f,s.readFileSync(f,'utf8').replace(/https?:\/\/nexus\.4cstrategies\.com\/repository\/[^/]+\//g,'https://registry.npmjs.org/'))"
+git diff --stat package-lock.json   # sanity check
+grep -c 4cstrategies package-lock.json   # must print 0
+```
+
+The rewrite is safe because `integrity` hashes are content-addressed, not host-bound — Nexus proxies byte-identical tarballs.
+
+**Why it is committed at all:** without a lockfile every CI build re-resolved the tree, and whether npm hoisted `rxfire` to the top level or nested it under `@angular/fire` decided whether two copies of the Firestore SDK ended up in the bundle. That produced `FirebaseError: Type does not match the expected instance` in production — no workspaces listed, and opened workspaces stuck on skeleton loaders. `firebase` must stay on `^11.x` for the same reason: `@angular/fire@19` depends on `firebase: ^11.8.0`, and `rxfire@6` never supported firebase 12.
 
 ---
 
