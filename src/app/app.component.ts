@@ -50,6 +50,9 @@ export class AppComponent implements OnInit, OnDestroy {
 
   private readonly onOnline  = () => this.offline.set(false);
   private readonly onOffline = () => this.offline.set(true);
+  private readonly onVisible = () => {
+    if (document.visibilityState === 'visible') this.checkForUpdate();
+  };
 
   ngOnInit(): void {
     window.addEventListener('online',  this.onOnline);
@@ -57,7 +60,14 @@ export class AppComponent implements OnInit, OnDestroy {
 
     if (isDevMode() || !this.swUpdate.isEnabled) return;
 
-    interval(15 * 60 * 1000).subscribe(() => this.swUpdate.checkForUpdate());
+    // iOS fryser en installerad PWA så fort den hamnar i bakgrunden, så
+    // intervallet nedan hinner sällan ticka. Kontrollera därför direkt vid
+    // start och varje gång appen plockas fram igen — det är den vägen en
+    // hemskärms-app i praktiken "startar".
+    this.checkForUpdate();
+    document.addEventListener('visibilitychange', this.onVisible);
+
+    interval(15 * 60 * 1000).subscribe(() => this.checkForUpdate());
 
     this.swUpdate.versionUpdates.subscribe(event => {
       if (event.type === 'VERSION_READY') {
@@ -73,8 +83,14 @@ export class AppComponent implements OnInit, OnDestroy {
     });
   }
 
+  /** Avvisas t.ex. när enheten är offline — får inte bli en ohanterad rejection. */
+  private checkForUpdate(): void {
+    this.swUpdate.checkForUpdate().catch(e => console.debug('checkForUpdate failed:', e));
+  }
+
   ngOnDestroy(): void {
     window.removeEventListener('online',  this.onOnline);
     window.removeEventListener('offline', this.onOffline);
+    document.removeEventListener('visibilitychange', this.onVisible);
   }
 }
