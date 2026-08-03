@@ -47,9 +47,6 @@ Thumbs.db
 # Local npm config (contains corporate registry — not for CI)
 .npmrc
 
-# Package lock kept local — generated against corporate Nexus registry
-package-lock.json
-
 # Local scratch notes (contains personal URLs and credentials)
 todo.txt
 
