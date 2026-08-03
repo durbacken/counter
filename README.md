@@ -52,8 +52,7 @@ A Progressive Web App (PWA) for shared real-time counting and checklists. Create
 | What | Why |
 |------|-----|
 | **GitHub** (`durbacken/counter`) | Source control |
-| **Vercel** | Primary host — deploys automatically on every push to `main` |
-| **Netlify** | Older host, still connected and also deploying `main` — see Deployment |
+| **Vercel** | Sole host — deploys automatically on every push to `main` |
 
 ---
 
@@ -193,16 +192,27 @@ Note that hosts do a **shallow clone**, so the commit count is not a stable sequ
 
 ## Deployment
 
-**Two hosts build from `main`, not one.** Vercel is the primary, but the old Netlify site is still connected and deploys the same commits — verified by comparing `ngsw.json` timestamps across both. A broken commit therefore breaks both, and fixing only one leaves the other serving it.
+Vercel builds and deploys automatically on every push to `main`. Live at **https://counter-durbacken.vercel.app**.
 
-| | URL | Config |
-|---|-----|--------|
-| **Vercel** (primary) | https://counter-durbacken.vercel.app | `vercel.json` |
-| **Netlify** (still live) | https://durbacken-raknare.netlify.app | `netlify.toml` |
+| Setting | Value |
+|---------|-------|
+| Build command | `npm run build` |
+| Output directory | `dist/counter/browser` |
+| Config | `vercel.json` |
 
-Both run build command `npm run build` with output directory `dist/counter/browser`. Vercel Deployment Protection must stay **disabled** or the app is not publicly reachable.
+Vercel Deployment Protection must stay **disabled** or the app is not publicly reachable.
 
-If Netlify is no longer wanted, disconnect it in the Netlify dashboard rather than leaving it to serve a divergent build.
+Vercel is the only host. An older Netlify site (`durbacken-raknare.netlify.app`) used to deploy the same branch in parallel, which meant a bad commit shipped twice and could be missed on one of them; it was deleted on 2026-08-03 along with `netlify.toml`.
+
+### Verifying a deploy landed
+
+There is no CLI configured for either host, so check the deployed artifact directly. `ngsw.json` at the site root carries the build timestamp and the full file manifest:
+
+```bash
+curl -s "https://counter-durbacken.vercel.app/ngsw.json?cb=$RANDOM" | head -c 200
+```
+
+Two traps worth knowing: **cache-bust the request** (a stale edge copy will happily report an old build), and remember a build takes a minute or two — checking immediately after a push reports the *previous* deploy, which is easy to misread as "nothing deployed". To confirm a specific commit shipped, grep the JS chunks listed in `ngsw.json` for the short SHA, which `set-version.mjs` embeds.
 
 ### The lockfile and the Nexus registry
 
@@ -236,7 +246,7 @@ The rewrite is safe because `integrity` hashes are content-addressed, not host-b
 
 Enabled providers: **Email/Password**, **Google**, and **Anonymous** (guest mode).
 
-Authorized domains must include every host that serves the app — `counter-durbacken.vercel.app` *and* `durbacken-raknare.netlify.app` while Netlify stays connected. Set in Firebase Console → Authentication → Settings → Authorized domains. Sign-in fails with an unhelpful error if a host is missing.
+Authorized domains must include every host that serves the app — currently `counter-durbacken.vercel.app`. Set in Firebase Console → Authentication → Settings → Authorized domains. Sign-in fails with an unhelpful error if a host is missing, so add a new domain before pointing traffic at it.
 
 Google sign-in uses `signInWithPopup`. Redirect was tried and reverted — it hit cross-origin/cookie problems in the installed PWA.
 

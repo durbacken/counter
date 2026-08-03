@@ -1,5 +1,27 @@
 # Changelog
 
+> Note: the entries below jump from 2026-04-03 to 2026-08-03. The last few April commits
+> (sticky progress strip, hide-checked, `/owner` admin page, undo removal) were never
+> logged here.
+
+## 2026-08-03
+
+### Added
+- **Groups in checklists ("rubriker")**: a rubrik is a row in the same ordered `categories` array with `isSection: true`, so a group is everything between it and the next section row — no separate group model and no migration. Headers show their own `3/7` progress, turn green when complete, and collapse on tap; collapsed state is per-device in `localStorage` under `collapsed_<workspaceId>`, deliberately not in Firestore. Created either by ending the inline "Ny punkt…" input with `:` or via the **Rubrik** button next to it, in checkbox mode only. Rubriker render in the PNG export and the public `/view/:id` page, and get a "Rubrik" chip in settings
+- `listItems()` helper in `counter.model.ts` — strips section rows, and is now used everywhere items are counted (progress %, "x av y klara", chart bars, workspace-list meta, `/owner` counts, PNG export, change history)
+- **Update checks on startup and on resume**: `swUpdate.checkForUpdate()` now also runs at startup and on `visibilitychange` when the app becomes visible, not only on the 15-minute interval. `interval()` does not emit until the first 15 minutes have passed and iOS freezes an installed PWA the moment it is backgrounded, so a normal open-tick-close session never reached the first tick
+- `package-lock.json` is now committed, rewritten so all 1116 `resolved` URLs point at `registry.npmjs.org` instead of the corporate Nexus host
+
+### Changed
+- Component style budget raised from warn 6 kB / error 12 kB to warn 14 kB / error 24 kB. `main.component.scss` sat at 10.59 kB with ~1.4 kB of headroom, and the 6 kB warning had been firing permanently, making it noise rather than signal
+- Netlify deleted. It had stayed connected and was deploying `main` in parallel with Vercel, so a bad commit shipped to two hosts at once. `netlify.toml` removed
+- README brought in line with the app: removed claims about magic-link sign-in and the undo snackbar (both long gone), replaced an inlined Firestore rules block that no longer resembled `firestore.rules`, and documented the dev-mode localStorage services, the build budgets and how to verify a deploy
+
+### Fixed
+- **Workspaces not listed, and opened workspaces stuck on skeleton loaders forever.** `@angular/fire@19` depends on `firebase: ^11.8.0` as a hard dependency while `package.json` asked for `^12.11.0`, so npm installed both — 12.11.0 at the top level and 11.10.0 nested under `@angular/fire`. `rxfire`, hoisted to the top level, then resolved `firebase/firestore` to the 12.x copy while `@angular/fire` resolved its nested 11.x copy, so `docData`/`collectionData` received references built by a different SDK instance and threw `FirebaseError: Type does not match the expected instance`. `addDoc` goes only through `@angular/fire`, which is why creating a workspace appeared to work right up until the next page. Fixed by aligning `firebase` to `^11.8.0`; `rxfire@6` never supported firebase 12 either. Committing the lockfile keeps the tree from re-resolving into this state on a future build
+
+---
+
 ## 2026-04-03
 
 ### Added
