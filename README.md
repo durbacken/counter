@@ -4,15 +4,17 @@ A Progressive Web App (PWA) for shared real-time counting and checklists. Create
 
 ## What it does
 
-- **Two modes**: counter (increment/decrement with +/−) or checklist (tick off items with progress %)
-- Sign in with Google or magic email link — or try as a guest without signing in
-- Create named workspaces, invite members by email, share a read-only public link
+- **Two modes**: counter (increment/decrement with +/−) or checklist (tick off items with progress %). The mode is chosen at creation and **cannot be changed afterwards**
+- Sign in with **email + password**, with Google, or try as a guest without an account
+- Create named workspaces, invite members by email or a shareable invite link
 - Invite flow: existing users added immediately; new users get a pending invite processed on first sign-in
 - Per-workspace color avatar (deterministic from ID) for quick visual identification
 - Change history: every action logged with timestamp, user, and optional comment; exportable as Excel
 - "Last changed by" shown under each category and on each workspace list card
 - Drag-to-reorder categories directly from the main view (edit mode)
-- Reset individual categories or all at once, with undo snackbar (8 s countdown)
+- **Group checklist items under rubrik headings** — tap to collapse, each shows its own `3/7` progress
+- **Hide completed items** plus a sticky progress strip, on checklists with 5 or more items
+- Reset individual categories or all at once; resets are written to the change history
 - Duplicate a workspace (same structure, zeroed values)
 - Archive workspaces instead of deleting; restore or permanently delete from the archived section
 - Admin role: owner can promote members to co-admin
@@ -22,7 +24,7 @@ A Progressive Web App (PWA) for shared real-time counting and checklists. Create
 - Offline indicator banner when the device loses connectivity
 - Skeleton loaders while Firestore data loads
 - Haptic feedback on counter/checkbox interactions (Android)
-- Install as a PWA on iPhone or Android — works like a native app, auto-updates in the background
+- Install as a PWA on iPhone or Android — checks for a new version on launch and whenever the app is brought back to the foreground, then offers to update
 
 ---
 
@@ -41,15 +43,17 @@ A Progressive Web App (PWA) for shared real-time counting and checklists. Create
 
 | What | Why |
 |------|-----|
-| **Firebase Auth** | Google Sign-in, magic email link, anonymous guest sign-in |
+| **Firebase Auth** | Email + password (primary), Google Sign-in, anonymous guest sign-in |
 | **Cloud Firestore** | Real-time database — all changes sync instantly across devices |
+| **EmailJS** | Sends invite emails from the client |
 
 ### Hosting & CI/CD
 
 | What | Why |
 |------|-----|
 | **GitHub** (`durbacken/counter`) | Source control |
-| **Vercel** | Automatic deployment on every push to `main` |
+| **Vercel** | Primary host — deploys automatically on every push to `main` |
+| **Netlify** | Older host, still connected and also deploying `main` — see Deployment |
 
 ---
 
@@ -59,31 +63,52 @@ A Progressive Web App (PWA) for shared real-time counting and checklists. Create
 src/
   app/
     components/
-      login/              # Sign-in screen (Google, magic link, guest)
+      login/              # Sign-in screen (email/password, Google, guest)
       workspace-list/     # Home screen — list, create, archive workspaces
+      new-workspace/      # Create flow — name, notes, mode (mode is locked after this)
       main/               # Workspace view — counter/checkbox, edit, export
       admin/              # Settings — categories, members, invite, feature flags
+      owner/              # App-level admin at /owner — all users and their activity
+      join/               # Invite-link landing page (/join/:id/:token)
       chart/              # Chart.js horizontal bar chart component
       about-dialog/       # About / credits dialog
       about-page/         # Full about page (linked from dialog)
       change-history/     # Per-category change log accordion
       comment-dialog/     # Optional comment prompt after each change
       confirm-dialog/     # Reusable confirmation dialog
-      share-dialog/       # Invite members + public link management
+      share-dialog/       # Invite members + invite-link management
+      tip-dialog/         # "Tipsa om appen" — share the app itself
       workspace-view/     # Public read-only view (no sign-in required)
       install-banner/     # PWA install prompt (iOS instructions / Android native)
       footer/             # Shared footer component
     guards/
       auth.guard.ts       # Redirects unauthenticated users to /login
     models/
-      counter.model.ts    # TypeScript interfaces: Workspace, Category, UserProfile
+      counter.model.ts    # Workspace, Category, UserProfile, ChangeEvent + listItems()
     services/
       auth.service.ts     # Firebase Auth — sign in, sign out, current user stream
       workspace.service.ts # Firestore CRUD — workspaces, categories, members, invite
+      dev-auth.service.ts      # Dev-mode stand-in — see Local development
+      dev-workspace.service.ts # Dev-mode stand-in — localStorage, no Firestore
   environments/
     environment.ts        # Firebase config (dev)
     environment.prod.ts   # Firebase config (prod) — swapped in at build time
+    version.ts            # Generated at build time by scripts/set-version.mjs (gitignored)
 ```
+
+### Routes
+
+| Route | Guard | Purpose |
+|-------|-------|---------|
+| `/login` | — | Sign-in |
+| `/` | auth | Workspace list |
+| `/new/:mode` | auth | Create a workspace |
+| `/workspace/:id` | auth | Counter / checklist view |
+| `/workspace/:id/admin` | auth | Settings (owner + co-admins; others redirected) |
+| `/view/:id` | — | Public read-only view (only when `isPublic`) |
+| `/join/:id/:token` | — | Invite link; redirects via `/login` if needed |
+| `/owner` | auth | App-level admin (owner emails only) |
+| `/about` | — | About page |
 
 ### Data model (Firestore)
 
@@ -96,10 +121,11 @@ src/
   members: string[]               // uids
   memberEmails: { uid: email }    // cached for display
   admins?: string[]               // uids with co-admin rights
-  categories: [{ id, name, count, checked? }]
+  categories: [{ id, name, count, checked?, isSection? }]
   notes?: string
   archived?: boolean
   isPublic?: boolean
+  inviteToken?: string            // grants membership to anyone with the link
   enableHistory?: boolean
   enableComments?: boolean
   lastActivityAt?: Timestamp      // stamped on every logChange
@@ -111,6 +137,12 @@ src/
 ```
 
 Increment/decrement/toggle use **Firestore transactions** to prevent lost updates under concurrent edits.
+
+The `changes` subcollection is an append-only log: members may create entries and edit only the `comment` field of their own, and nobody can delete except the workspace owner.
+
+#### Grouping (`isSection`)
+
+A checklist group is not a separate entity. A rubrik is a row in the same ordered `categories` array with `isSection: true`, and the group is everything between it and the next section row. Consequence: **anything that counts items must filter section rows out first**, via `listItems()` in `counter.model.ts`. That covers progress %, "x av y klara", chart bars, workspace-list meta, `/owner` counts and the PNG export.
 
 ---
 
@@ -130,25 +162,47 @@ npm start
 
 App runs at `http://localhost:4200`.
 
+### ⚠️ Dev mode does not touch Firebase
+
+In `isDevMode()`, `app.config.ts` swaps `AuthService` → `DevAuthService` and `WorkspaceService` → `DevWorkspaceService` through Angular DI:
+
+- `DevAuthService` emits a hardcoded user immediately — no sign-in
+- `DevWorkspaceService` keeps everything in `localStorage` under `dev_workspaces` / `dev_changes`
+
+So `npm start` needs no emulator, no network, and cannot touch production data. **The flip side: local runs never exercise Firestore at all.** A green `npm start` and a green `npm run build` prove nothing about Firestore wiring — an SDK or rules problem will only show up in a deployed build. This is exactly how a duplicate-Firestore-SDK bug reached production once (see the lockfile section below).
+
+`firebase.json`, `.firebaserc` and `firestore.rules` exist in the repo root; only `firestore.rules` is used, as the source of truth for the deployed rules.
+
 ### Build for production
 
 ```bash
 npm run build
 ```
 
-Output goes to `dist/counter/browser/`.
+Output goes to `dist/counter/browser/`. The script runs `scripts/set-version.mjs` first, which writes the gitignored `src/environments/version.ts` from the git commit count and short SHA, shown in the about dialog as `build <count> · <sha>`.
+
+Note that hosts do a **shallow clone**, so the commit count is not a stable sequence there — the build number can jump around, and has gone *down* between deploys. Only the SHA next to it is trustworthy for identifying a build.
+
+### Build budgets
+
+`angular.json` sets `anyComponentStyle` to warn at 14 kB and error at 24 kB. A component stylesheet crossing the error threshold **fails the deploy** — this has happened. The `initial` bundle budget (warn 1 MB) is deliberately left where it is as a load-performance nudge, so that warning firing is expected and not a regression.
+
+`npx ng lint` currently reports a standing set of pre-existing errors (mostly `no-explicit-any` and empty blocks). Check that the count has not grown rather than expecting zero.
 
 ---
 
 ## Deployment
 
-Vercel builds and deploys automatically on every push to `main`. Live at **https://counter-durbacken.vercel.app**.
+**Two hosts build from `main`, not one.** Vercel is the primary, but the old Netlify site is still connected and deploys the same commits — verified by comparing `ngsw.json` timestamps across both. A broken commit therefore breaks both, and fixing only one leaves the other serving it.
 
-| Setting | Value |
-|---------|-------|
-| Build command | `npm run build` |
-| Output directory | `dist/counter/browser` |
-| Config | `vercel.json` |
+| | URL | Config |
+|---|-----|--------|
+| **Vercel** (primary) | https://counter-durbacken.vercel.app | `vercel.json` |
+| **Netlify** (still live) | https://durbacken-raknare.netlify.app | `netlify.toml` |
+
+Both run build command `npm run build` with output directory `dist/counter/browser`. Vercel Deployment Protection must stay **disabled** or the app is not publicly reachable.
+
+If Netlify is no longer wanted, disconnect it in the Netlify dashboard rather than leaving it to serve a divergent build.
 
 ### The lockfile and the Nexus registry
 
@@ -180,28 +234,22 @@ The rewrite is safe because `integrity` hashes are content-addressed, not host-b
 
 ### Authentication
 
-- Provider: Google Sign-in
-- Authorized domains must include the Vercel URL (`counter-durbacken.vercel.app`) — set in Firebase Console → Authentication → Settings → Authorized domains
+Enabled providers: **Email/Password**, **Google**, and **Anonymous** (guest mode).
+
+Authorized domains must include every host that serves the app — `counter-durbacken.vercel.app` *and* `durbacken-raknare.netlify.app` while Netlify stays connected. Set in Firebase Console → Authentication → Settings → Authorized domains. Sign-in fails with an unhelpful error if a host is missing.
+
+Google sign-in uses `signInWithPopup`. Redirect was tried and reverted — it hit cross-origin/cookie problems in the installed PWA.
 
 ### Firestore security rules
 
-```
-rules_version = '2';
-service cloud.firestore {
-  match /databases/{database}/documents {
+**`firestore.rules` in the repo root is the source of truth** — read it there rather than trusting a copy in this file. In summary:
 
-    match /users/{uid} {
-      allow read, write: if request.auth.uid == uid;
-    }
+- **users** — any signed-in user can read (the invite flow needs email lookup); you can only write your own profile
+- **workspaces** — readable by members, by anyone if `isPublic`, by any signed-in user when an `inviteToken` is set (needed to validate the token before joining), and by the app-owner emails. Owner/admins can update anything; a plain member may only remove themselves; `isJoiningWithToken()` lets a newcomer add *only* themselves to `members`/`memberEmails`. Only the owner can delete
+- **workspaces/{id}/changes** — append-only. Members create; a member may edit only the `comment` field of their own entry; only the owner can delete
+- **invites** — created by owner/admins; readable and updatable by the invited email; never deletable
 
-    match /workspaces/{workspaceId} {
-      allow read, update: if request.auth.uid in resource.data.members;
-      allow create: if request.auth.uid != null;
-      allow delete: if request.auth.uid == resource.data.ownerId;
-    }
-  }
-}
-```
+Rules are deployed separately from the app — pushing to `main` does **not** update them.
 
 ---
 
@@ -211,6 +259,12 @@ service cloud.firestore {
 - **Android**: browser shows a native install prompt automatically
 - The toolbar accounts for iOS safe-area insets so it is not hidden behind the status bar
 - The install banner appears automatically on first visit and can be permanently dismissed
+
+### How updates reach an installed app
+
+`app.component.ts` calls `swUpdate.checkForUpdate()` on three triggers: at startup, on `visibilitychange` when the app becomes visible, and on a 15-minute interval as a safety net. When a new version is ready a persistent snackbar offers **Uppdatera**, which activates it and reloads.
+
+The first two triggers exist because neither alone is enough on iOS: `interval()` does not emit until 15 minutes have passed, and iOS freezes an installed PWA the moment it is backgrounded — so a normal open-tick-close session never reached the first tick. Returning to the foreground is how a home-screen app effectively starts there.
 
 ---
 
