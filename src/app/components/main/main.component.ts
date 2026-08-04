@@ -28,7 +28,7 @@ import { FooterComponent } from '../footer/footer.component';
 import { LabelDialogComponent } from '../label-dialog/label-dialog.component';
 import {
   Category, ChangeEvent, ChangeType, LabelProgress, Workspace,
-  existingLabels, labelColor, labelNameLower, labelNameOf, labelSummary,
+  labelColorIn, labelNameLower, labelNameOf, labelOrder, labelSummary,
   listItems, normalizeLabel, paletteColor, sectionProgress,
 } from '../../models/counter.model';
 
@@ -207,8 +207,9 @@ export class MainComponent {
   /** Normaliserad etikett, `UNLABELLED`, eller null när inget filter är aktivt. */
   labelFilter: string | null = null;
 
-  labelColor(name: string): string {
-    return labelColor(name);
+  /** Färgen kommer ur etikettens plats i listan, inte ur namnet — se labelColorIn. */
+  labelColor(categories: Category[], name: string): string {
+    return labelColorIn(categories, name);
   }
 
   /** Vad etiketterna kallas i den här listan — listan får döpa dem själv. */
@@ -248,7 +249,12 @@ export class MainComponent {
         data: {
           categoryName: category.name,
           current: category.label ?? null,
-          existing: existingLabels(categories),
+          // Färgen räknas ut här: dialogen känner inte listan, bara namnen.
+          // Visas alfabetiskt för att vara lätt att skanna, medan färgen
+          // fortsatt följer förekomstordningen.
+          existing: labelOrder(categories)
+            .map(name => ({ name, color: labelColorIn(categories, name) }))
+            .sort((a, b) => a.name.localeCompare(b.name, 'sv')),
           labelName: labelNameOf(workspace),
         },
         width: '340px',
@@ -905,7 +911,7 @@ export class MainComponent {
         const chipW = dot + 5 + ctx.measureText(label).width;
         reserved = chipW + 12;
         const chipY = y + ROW / 2;
-        ctx.fillStyle = labelColor(label);
+        ctx.fillStyle = labelColorIn(workspace.categories, label);
         ctx.beginPath();
         ctx.arc(W - PAD - chipW + dot / 2, chipY, dot / 2, 0, Math.PI * 2);
         ctx.fill();

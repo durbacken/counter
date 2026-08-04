@@ -24,7 +24,7 @@ import { ConfirmDialogComponent } from '../confirm-dialog/confirm-dialog.compone
 import { FooterComponent } from '../footer/footer.component';
 import { ChangeHistoryComponent } from '../change-history/change-history.component';
 import {
-  Category, ChangeEvent, DEFAULT_LABEL_NAME, Workspace, labelColor,
+  Category, ChangeEvent, DEFAULT_LABEL_NAME, Workspace, labelColorIn,
 } from '../../models/counter.model';
 
 @Component({
@@ -217,7 +217,7 @@ export class AdminComponent implements OnInit {
   }
 
   labelColor(name: string): string {
-    return labelColor(name);
+    return labelColorIn(this.workspace?.categories ?? [], name);
   }
 
   startEdit(category: Category): void {

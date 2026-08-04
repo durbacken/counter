@@ -9,13 +9,15 @@ import { MatInputModule } from '@angular/material/input';
 import { MatAutocompleteModule } from '@angular/material/autocomplete';
 import { Observable } from 'rxjs';
 import { map } from 'rxjs/operators';
-import { labelColor } from '../../models/counter.model';
 
 export interface LabelDialogData {
   categoryName: string;
   current: string | null;
-  /** Etiketter som redan används i listan. */
-  existing: string[];
+  /**
+   * Etiketter som redan används i listan, med färg. Färgen räknas ut av
+   * anroparen eftersom den beror på etikettens plats i listan, inte på namnet.
+   */
+  existing: { name: string; color: string }[];
   /** Vad etiketten kallas i den här listan — "Etikett", "Ansvarig", "Butik". */
   labelName: string;
 }
@@ -42,13 +44,13 @@ export interface LabelDialogData {
            undvika en felstavning som skulle dela upp sammanställningen. -->
       @if (data.existing.length) {
         <div class="name-chips">
-          @for (name of data.existing; track name) {
+          @for (e of data.existing; track e.name) {
             <button class="name-chip"
-                    [class.selected]="isCurrent(name)"
-                    [style.border-color]="color(name)"
-                    (click)="pick(name)">
-              <span class="dot" [style.background]="color(name)"></span>
-              {{ name }}
+                    [class.selected]="isCurrent(e.name)"
+                    [style.border-color]="e.color"
+                    (click)="pick(e.name)">
+              <span class="dot" [style.background]="e.color"></span>
+              {{ e.name }}
             </button>
           }
         </div>
@@ -128,13 +130,11 @@ export class LabelDialogComponent implements OnInit {
       map(value => {
         const lower = (value ?? '').toLowerCase().trim();
         if (!lower) return [];
-        return this.data.existing.filter(n => n.toLowerCase().includes(lower));
+        return this.data.existing
+          .map(e => e.name)
+          .filter(n => n.toLowerCase().includes(lower));
       })
     );
-  }
-
-  color(name: string): string {
-    return labelColor(name);
   }
 
   isCurrent(name: string): boolean {

@@ -250,7 +250,7 @@
                         <button class="label-edit-chip"
                                 (click)="openLabelDialog(category, workspace)"
                                 [attr.aria-label]="labelName(workspace) + ': ' + category.label + '. Tryck för att ändra.'">
-                          <span class="label-dot" [style.background]="labelColor(category.label)"></span>
+                          <span class="label-dot" [style.background]="labelColor(workspace.categories, category.label)"></span>
                           <span class="label-edit-chip-name">{{ category.label }}</span>
                         </button>
                       } @else {
@@ -284,7 +284,7 @@
                     </div>
                     @if (category.label) {
                       <span class="label-chip" [class.label-chip-done]="category.checked">
-                        <span class="label-dot" [style.background]="labelColor(category.label)"></span>
+                        <span class="label-dot" [style.background]="labelColor(workspace.categories, category.label)"></span>
                         {{ category.label }}
                       </span>
                     }
@@ -354,7 +354,7 @@
                       [class.active]="isFilteringOn(l.name)"
                       [attr.aria-pressed]="isFilteringOn(l.name)"
                       (click)="toggleLabelFilter(l.name)">
-                <span class="label-dot" [style.background]="labelColor(l.name)"></span>
+                <span class="label-dot" [style.background]="labelColor(workspace.categories, l.name)"></span>
                 <span class="label-row-name">{{ l.name }}</span>
                 <span class="label-row-count" [class.done]="l.checked === l.total">
                   {{ l.checked }} av {{ l.total }} klara

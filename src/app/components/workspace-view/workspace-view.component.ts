@@ -9,7 +9,7 @@ import { MatCheckboxModule } from '@angular/material/checkbox';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { WorkspaceService } from '../../services/workspace.service';
 import {
-  Category, Workspace, labelColor, listItems, sectionProgress,
+  Category, Workspace, labelColorIn, listItems, sectionProgress,
 } from '../../models/counter.model';
 
 interface ViewState {
@@ -64,7 +64,7 @@ interface ViewState {
                       </mat-checkbox>
                       @if (cat.label) {
                         <span class="label-chip">
-                          <span class="label-dot" [style.background]="labelColor(cat.label)"></span>
+                          <span class="label-dot" [style.background]="labelColor(ws.categories, cat.label)"></span>
                           {{ cat.label }}
                         </span>
                       }
@@ -305,7 +305,7 @@ export class WorkspaceViewComponent {
     return sectionProgress(categories, section);
   }
 
-  labelColor(name: string): string {
-    return labelColor(name);
+  labelColor(categories: Category[], name: string): string {
+    return labelColorIn(categories, name);
   }
 }
