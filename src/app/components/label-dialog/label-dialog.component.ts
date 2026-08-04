@@ -9,18 +9,20 @@ import { MatInputModule } from '@angular/material/input';
 import { MatAutocompleteModule } from '@angular/material/autocomplete';
 import { Observable } from 'rxjs';
 import { map } from 'rxjs/operators';
-import { assigneeColor } from '../../models/counter.model';
+import { labelColor } from '../../models/counter.model';
 
-export interface AssigneeDialogData {
+export interface LabelDialogData {
   categoryName: string;
   current: string | null;
-  /** Namn som redan används i listan. */
+  /** Etiketter som redan används i listan. */
   existing: string[];
+  /** Vad etiketten kallas i den här listan — "Etikett", "Ansvarig", "Butik". */
+  labelName: string;
 }
 
-/** Stängs med namnet, `''` för att rensa ansvarig, eller `null` för avbryt. */
+/** Stängs med etiketten, `''` för att rensa den, eller `null` för avbryt. */
 @Component({
-  selector: 'app-assignee-dialog',
+  selector: 'app-label-dialog',
   imports: [
     AsyncPipe,
     ReactiveFormsModule,
@@ -32,11 +34,11 @@ export interface AssigneeDialogData {
     MatAutocompleteModule,
   ],
   template: `
-    <h2 mat-dialog-title>Ansvarig</h2>
+    <h2 mat-dialog-title>{{ data.labelName }}</h2>
     <mat-dialog-content>
       <p class="cat-name">{{ data.categoryName }}</p>
 
-      <!-- Att trycka på ett befintligt namn är det snabbaste sättet att
+      <!-- Att trycka på en befintlig etikett är det snabbaste sättet att
            undvika en felstavning som skulle dela upp sammanställningen. -->
       @if (data.existing.length) {
         <div class="name-chips">
@@ -53,7 +55,7 @@ export interface AssigneeDialogData {
       }
 
       <mat-form-field appearance="outline" class="full-width">
-        <mat-label>{{ data.existing.length ? 'Eller skriv ett nytt namn' : 'Namn' }}</mat-label>
+        <mat-label>{{ data.existing.length ? 'Eller skriv en ny' : data.labelName }}</mat-label>
         <input matInput
                [formControl]="nameControl"
                [matAutocomplete]="auto"
@@ -70,7 +72,7 @@ export interface AssigneeDialogData {
     <mat-dialog-actions align="end">
       @if (data.current) {
         <button mat-button class="clear-btn" (click)="clear()">
-          <mat-icon>person_remove</mat-icon>
+          <mat-icon>label_off</mat-icon>
           Ta bort
         </button>
       }
@@ -114,9 +116,9 @@ export interface AssigneeDialogData {
     }
   `]
 })
-export class AssigneeDialogComponent implements OnInit {
-  readonly data = inject<AssigneeDialogData>(MAT_DIALOG_DATA);
-  readonly ref = inject(MatDialogRef<AssigneeDialogComponent>);
+export class LabelDialogComponent implements OnInit {
+  readonly data = inject<LabelDialogData>(MAT_DIALOG_DATA);
+  readonly ref = inject(MatDialogRef<LabelDialogComponent>);
 
   readonly nameControl = new FormControl(this.data.current ?? '');
   filtered$!: Observable<string[]>;
@@ -132,7 +134,7 @@ export class AssigneeDialogComponent implements OnInit {
   }
 
   color(name: string): string {
-    return assigneeColor(name);
+    return labelColor(name);
   }
 
   isCurrent(name: string): boolean {

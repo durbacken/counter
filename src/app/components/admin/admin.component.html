@@ -82,10 +82,10 @@
                 <span class="section-badge">Rubrik</span>
               } @else if ((workspace.mode ?? 'counter') === 'counter') {
                 <span class="count-badge">{{ category.count }}</span>
-              } @else if (category.assignee) {
-                <span class="assignee-badge">
-                  <span class="assignee-dot" [style.background]="assigneeColor(category.assignee)"></span>
-                  {{ category.assignee }}
+              } @else if (category.label) {
+                <span class="label-badge">
+                  <span class="label-dot" [style.background]="labelColor(category.label)"></span>
+                  {{ category.label }}
                 </span>
               }
             </div>
@@ -116,6 +116,27 @@
   </section>
 
   <mat-divider />
+
+  @if ((workspace.mode ?? 'counter') === 'checkbox') {
+    <!-- ─── Etiketter ────────────────────────────── -->
+    <section class="section">
+      <h2 class="section-title">Etiketter</h2>
+      <p class="hint">
+        Varje punkt kan få en kort etikett — en person, en butik, en dag. Vad den
+        heter bestämmer du själv, och listan summerar och filtrerar per etikett.
+      </p>
+      <mat-form-field appearance="outline" class="full-width">
+        <mat-label>Vad ska etiketten kallas?</mat-label>
+        <input matInput [(ngModel)]="labelNameInput"
+               (ngModelChange)="onLabelNameChange()"
+               [placeholder]="defaultLabelName"
+               autocomplete="off" />
+        <mat-hint>T.ex. Ansvarig, Butik eller Dag. Tomt ger "{{ defaultLabelName }}".</mat-hint>
+      </mat-form-field>
+    </section>
+
+    <mat-divider />
+  }
 
   <!-- ─── Funktioner ───────────────────────────── -->
   <section class="section">

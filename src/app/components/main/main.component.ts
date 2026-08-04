@@ -25,11 +25,11 @@ import { ShareDialogComponent } from '../share-dialog/share-dialog.component';
 import { CommentDialogComponent } from '../comment-dialog/comment-dialog.component';
 import { ChangeHistoryComponent } from '../change-history/change-history.component';
 import { FooterComponent } from '../footer/footer.component';
-import { AssigneeDialogComponent } from '../assignee-dialog/assignee-dialog.component';
+import { LabelDialogComponent } from '../label-dialog/label-dialog.component';
 import {
-  AssigneeProgress, Category, ChangeEvent, ChangeType, Workspace,
-  assigneeColor, assigneeSummary, existingAssignees, listItems,
-  normalizeAssignee, paletteColor, sectionProgress,
+  Category, ChangeEvent, ChangeType, LabelProgress, Workspace,
+  existingLabels, labelColor, labelNameLower, labelNameOf, labelSummary,
+  listItems, normalizeLabel, paletteColor, sectionProgress,
 } from '../../models/counter.model';
 
 /** En rad i checklistan — antingen en punkt eller en rubrik med sin delsumma. */
@@ -199,60 +199,71 @@ export class MainComponent {
     return sectionProgress(categories, section);
   }
 
-  // ─── Ansvarig ───────────────────────────────────────────
+  // ─── Etiketter ──────────────────────────────────────────
 
-  /** Nyckeln för "ofördelat"-filtret. Normaliserade namn kan aldrig kollidera med den. */
-  private readonly UNASSIGNED = '__unassigned__';
+  /** Nyckeln för "utan etikett"-filtret. Normaliserade namn kan aldrig kollidera med den. */
+  private readonly UNLABELLED = '__unlabelled__';
 
-  /** Normaliserat namn, `UNASSIGNED`, eller null när inget filter är aktivt. */
-  assigneeFilter: string | null = null;
+  /** Normaliserad etikett, `UNLABELLED`, eller null när inget filter är aktivt. */
+  labelFilter: string | null = null;
 
-  assigneeColor(name: string): string {
-    return assigneeColor(name);
+  labelColor(name: string): string {
+    return labelColor(name);
   }
 
-  summary(categories: Category[]): { people: AssigneeProgress[]; unassigned: number } {
-    return assigneeSummary(categories);
+  /** Vad etiketterna kallas i den här listan — listan får döpa dem själv. */
+  labelName(workspace: Workspace): string {
+    return labelNameOf(workspace);
+  }
+
+  labelNameLower(workspace: Workspace): string {
+    return labelNameLower(workspace);
+  }
+
+  summary(categories: Category[]): { labels: LabelProgress[]; unlabelled: number } {
+    return labelSummary(categories);
   }
 
   isFilteringOn(name: string): boolean {
-    return this.assigneeFilter === normalizeAssignee(name);
+    return this.labelFilter === normalizeLabel(name);
   }
 
-  isFilteringUnassigned(): boolean {
-    return this.assigneeFilter === this.UNASSIGNED;
+  isFilteringUnlabelled(): boolean {
+    return this.labelFilter === this.UNLABELLED;
   }
 
-  toggleAssigneeFilter(name: string): void {
-    const key = normalizeAssignee(name);
-    this.assigneeFilter = this.assigneeFilter === key ? null : key;
+  toggleLabelFilter(name: string): void {
+    const key = normalizeLabel(name);
+    this.labelFilter = this.labelFilter === key ? null : key;
   }
 
-  toggleUnassignedFilter(): void {
-    this.assigneeFilter = this.isFilteringUnassigned() ? null : this.UNASSIGNED;
+  toggleUnlabelledFilter(): void {
+    this.labelFilter = this.isFilteringUnlabelled() ? null : this.UNLABELLED;
   }
 
-  async openAssigneeDialog(category: Category, categories: Category[]): Promise<void> {
+  async openLabelDialog(category: Category, workspace: Workspace): Promise<void> {
+    const categories = workspace.categories;
     const result = await firstValueFrom(
-      this.dialog.open(AssigneeDialogComponent, {
+      this.dialog.open(LabelDialogComponent, {
         data: {
           categoryName: category.name,
-          current: category.assignee ?? null,
-          existing: existingAssignees(categories),
+          current: category.label ?? null,
+          existing: existingLabels(categories),
+          labelName: labelNameOf(workspace),
         },
         width: '340px',
         maxWidth: '95vw',
       }).afterClosed()
     );
     if (result === null || result === undefined) return; // avbrutet
-    const assignee = (result as string).trim();
+    const label = (result as string).trim();
     const updated = categories.map(c => {
       if (c.id !== category.id) return c;
       const next = { ...c };
       // Fältet tas bort helt istället för att sparas som tom sträng — Firestore
       // ska inte hålla skräpvärden som räkningen sedan måste sortera bort.
-      if (assignee) next.assignee = assignee;
-      else delete next.assignee;
+      if (label) next.label = label;
+      else delete next.label;
       return next;
     });
     await this.workspaceService.updateCategories(this.workspaceId, updated);
@@ -264,13 +275,13 @@ export class MainComponent {
 
     // Ett aktivt ansvarsfilter är en uttrycklig fråga, så varken ihopfällda
     // rubriker eller "dölj klara" får gömma träffar.
-    if (this.assigneeFilter) {
-      const wantUnassigned = this.isFilteringUnassigned();
+    if (this.labelFilter) {
+      const wantUnlabelled = this.isFilteringUnlabelled();
       const matched: Category[] = [];
       for (const c of categories) {
         if (c.isSection) { matched.push(c); continue; }
-        const key = c.assignee ? normalizeAssignee(c.assignee) : null;
-        if (wantUnassigned ? !key : key === this.assigneeFilter) matched.push(c);
+        const key = c.label ? normalizeLabel(c.label) : null;
+        if (wantUnlabelled ? !key : key === this.labelFilter) matched.push(c);
       }
       return matched.filter((c, i) => {
         if (!c.isSection) return true;
@@ -488,13 +499,14 @@ export class MainComponent {
     let raw = this.newInlineCategoryName.trim();
     if (!raw) return;
 
-    // "Tårta @Andreas" sätter ansvarig direkt — snabbvägen när hela listan
-    // slås in i ett svep. Bara ett avslutande @-ord räknas, så en punkt som
-    // heter "Maila @ supporten" påverkas inte.
-    let assignee = '';
+    // "Tårta @Andreas" eller "Mjölk #ICA" sätter etiketten direkt — snabbvägen
+    // när hela listan slås in i ett svep. Båda sigilerna gör samma sak: @ läses
+    // rätt för personer, # för saker. Bara ett avslutande sigil-ord räknas, så
+    // en punkt som heter "Maila @ supporten" påverkas inte.
+    let label = '';
     if (allowSections) {
-      const at = raw.match(/^(.*\S)\s+@(\S+)$/);
-      if (at) { raw = at[1].trim(); assignee = at[2].trim(); }
+      const tagged = raw.match(/^(.*\S)\s+[@#](\S+)$/);
+      if (tagged) { raw = tagged[1].trim(); label = tagged[2].trim(); }
     }
 
     // Avslutande kolon skapar en rubrik — samma sorts snabbväg.
@@ -504,7 +516,7 @@ export class MainComponent {
     const newCategory: Category = asSection
       ? { id: crypto.randomUUID(), name, count: 0, isSection: true }
       : { id: crypto.randomUUID(), name, count: 0 };
-    if (assignee && !asSection) newCategory.assignee = assignee;
+    if (label && !asSection) newCategory.label = label;
     const updated = [...categories, newCategory];
     this.workspaceService.updateCategories(this.workspaceId, updated);
     this.newInlineCategoryName = '';
@@ -874,22 +886,22 @@ export class MainComponent {
         ctx.stroke();
       }
 
-      // Assignee chip, right-aligned — measured first so the name truncates
+      // Label chip, right-aligned — measured first so the name truncates
       // around it instead of running underneath.
-      const assignee = cat.assignee?.trim();
+      const label = cat.label?.trim();
       let reserved = 0;
-      if (assignee) {
+      if (label) {
         ctx.font = '12px system-ui, sans-serif';
         const dot = 8;
-        const chipW = dot + 5 + ctx.measureText(assignee).width;
+        const chipW = dot + 5 + ctx.measureText(label).width;
         reserved = chipW + 12;
         const chipY = y + ROW / 2;
-        ctx.fillStyle = assigneeColor(assignee);
+        ctx.fillStyle = labelColor(label);
         ctx.beginPath();
         ctx.arc(W - PAD - chipW + dot / 2, chipY, dot / 2, 0, Math.PI * 2);
         ctx.fill();
         ctx.fillStyle = '#757575';
-        ctx.fillText(assignee, W - PAD - chipW + dot + 5, chipY + 4);
+        ctx.fillText(label, W - PAD - chipW + dot + 5, chipY + 4);
       }
 
       // Category name (truncate if needed)

@@ -245,18 +245,18 @@
                     <div class="inline-row-actions">
                       <!-- Knappen är också visningen: i redigeringsläget måste man se
                            vilket värde som är satt, inte bara att något är satt. -->
-                      @if (category.assignee) {
-                        <button class="assignee-edit-chip"
-                                (click)="openAssigneeDialog(category, workspace.categories)"
-                                [attr.aria-label]="'Ansvarig: ' + category.assignee + '. Tryck för att ändra.'">
-                          <span class="assignee-dot" [style.background]="assigneeColor(category.assignee)"></span>
-                          <span class="assignee-edit-chip-name">{{ category.assignee }}</span>
+                      @if (category.label) {
+                        <button class="label-edit-chip"
+                                (click)="openLabelDialog(category, workspace)"
+                                [attr.aria-label]="labelName(workspace) + ': ' + category.label + '. Tryck för att ändra.'">
+                          <span class="label-dot" [style.background]="labelColor(category.label)"></span>
+                          <span class="label-edit-chip-name">{{ category.label }}</span>
                         </button>
                       } @else {
                         <button mat-icon-button
-                                (click)="openAssigneeDialog(category, workspace.categories)"
-                                aria-label="Sätt ansvarig">
-                          <mat-icon>person_add_alt</mat-icon>
+                                (click)="openLabelDialog(category, workspace)"
+                                [attr.aria-label]="'Sätt ' + labelNameLower(workspace)">
+                          <mat-icon>label_outline</mat-icon>
                         </button>
                       }
                       <button mat-icon-button (click)="startInlineEdit(category)" aria-label="Redigera">
@@ -281,10 +281,10 @@
                         }
                       }
                     </div>
-                    @if (category.assignee) {
-                      <span class="assignee-chip" [class.assignee-chip-done]="category.checked">
-                        <span class="assignee-dot" [style.background]="assigneeColor(category.assignee)"></span>
-                        {{ category.assignee }}
+                    @if (category.label) {
+                      <span class="label-chip" [class.label-chip-done]="category.checked">
+                        <span class="label-dot" [style.background]="labelColor(category.label)"></span>
+                        {{ category.label }}
                       </span>
                     }
                   }
@@ -311,42 +311,45 @@
               </button>
             </div>
             <p class="add-hint">
-              Avsluta med <strong>:</strong> för en rubrik, eller <strong>&#64;Namn</strong> för att sätta ansvarig.
+              Avsluta med <strong>:</strong> för en rubrik, eller
+              <strong>&#64;Namn</strong> / <strong>#Namn</strong> för att sätta {{ labelNameLower(workspace) }}.
             </p>
           }
         </div>
       }
 
-      <!-- ─── Per ansvarig ───────────────────────────── -->
+      <!-- ─── Per etikett ────────────────────────────── -->
       @if ((workspace.mode ?? 'counter') === 'checkbox' && !editMode) {
         @let sum = summary(workspace.categories);
-        @if (sum.people.length) {
-          <div class="assignee-summary">
-            <p class="assignee-summary-title">Per ansvarig</p>
-            @for (p of sum.people; track p.name) {
-              <button class="assignee-row"
-                      [class.active]="isFilteringOn(p.name)"
-                      [attr.aria-pressed]="isFilteringOn(p.name)"
-                      (click)="toggleAssigneeFilter(p.name)">
-                <span class="assignee-dot" [style.background]="assigneeColor(p.name)"></span>
-                <span class="assignee-row-name">{{ p.name }}</span>
-                <span class="assignee-row-count" [class.done]="p.checked === p.total">
-                  {{ p.checked }} av {{ p.total }} klara
+        @if (sum.labels.length) {
+          <div class="label-summary">
+            <!-- Rubrikerna använder singularform med flit: ett användarvalt ord
+                 går inte att böja i plural på svenska. "Per butik", "Utan dag". -->
+            <p class="label-summary-title">Per {{ labelNameLower(workspace) }}</p>
+            @for (l of sum.labels; track l.name) {
+              <button class="label-row"
+                      [class.active]="isFilteringOn(l.name)"
+                      [attr.aria-pressed]="isFilteringOn(l.name)"
+                      (click)="toggleLabelFilter(l.name)">
+                <span class="label-dot" [style.background]="labelColor(l.name)"></span>
+                <span class="label-row-name">{{ l.name }}</span>
+                <span class="label-row-count" [class.done]="l.checked === l.total">
+                  {{ l.checked }} av {{ l.total }} klara
                 </span>
               </button>
             }
-            @if (sum.unassigned) {
-              <button class="assignee-row"
-                      [class.active]="isFilteringUnassigned()"
-                      [attr.aria-pressed]="isFilteringUnassigned()"
-                      (click)="toggleUnassignedFilter()">
-                <span class="assignee-dot assignee-dot-none"></span>
-                <span class="assignee-row-name">Ofördelat</span>
-                <span class="assignee-row-count">{{ sum.unassigned }} kvar</span>
+            @if (sum.unlabelled) {
+              <button class="label-row"
+                      [class.active]="isFilteringUnlabelled()"
+                      [attr.aria-pressed]="isFilteringUnlabelled()"
+                      (click)="toggleUnlabelledFilter()">
+                <span class="label-dot label-dot-none"></span>
+                <span class="label-row-name">Utan {{ labelNameLower(workspace) }}</span>
+                <span class="label-row-count">{{ sum.unlabelled }} kvar</span>
               </button>
             }
-            @if (assigneeFilter) {
-              <button class="assignee-clear" (click)="assigneeFilter = null">
+            @if (labelFilter) {
+              <button class="label-clear" (click)="labelFilter = null">
                 <mat-icon>close</mat-icon>
                 Visa alla igen
               </button>

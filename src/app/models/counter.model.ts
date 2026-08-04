@@ -8,10 +8,12 @@ export interface Category {
   /** Rubrikrad — grupperar punkterna under sig fram till nästa rubrik. Kan inte bockas av. */
   isSection?: boolean;
   /**
-   * Vem som ska göra punkten. Fri text med flit — den ansvarige behöver inte
-   * ha appen, eller ens ett konto. Alltså inget uid.
+   * En kort etikett på punkten. Fri text med flit: den kan vara en person som
+   * varken har appen eller ett konto ("Andreas"), men lika gärna en butik, en
+   * dag eller ett rum. Därför ingen uid-referens och ingen fast betydelse —
+   * vad den *betyder* i en given lista bestämmer `Workspace.labelName`.
    */
-  assignee?: string;
+  label?: string;
 }
 
 /** Punkterna i en lista utan rubrikrader. Allt som räknas ska räknas på denna. */
@@ -40,9 +42,26 @@ export function sectionProgress(
   return { checked, total };
 }
 
+/** Standardnamnet på etikettbegreppet när en lista inte döpt sitt eget. */
+export const DEFAULT_LABEL_NAME = 'Etikett';
+
+/** Vad etiketterna kallas i den här listan. Titelform, t.ex. "Ansvarig". */
+export function labelNameOf(workspace: Pick<Workspace, 'labelName'>): string {
+  return workspace.labelName?.trim() || DEFAULT_LABEL_NAME;
+}
+
 /**
- * Avatarfärger. Delas av workspace-avatarer och ansvarsbrickor så att en
- * person och en lista ser ut att komma ur samma palett.
+ * Samma namn för bruk mitt i en mening: "Utan ansvarig", "Per butik".
+ * Alla rubriker använder singularform med flit — att böja ett användarvalt
+ * ord i plural går inte att göra rätt på svenska.
+ */
+export function labelNameLower(workspace: Pick<Workspace, 'labelName'>): string {
+  return labelNameOf(workspace).toLocaleLowerCase('sv');
+}
+
+/**
+ * Avatarfärger. Delas av workspace-avatarer och etikettbrickor så att en
+ * etikett och en lista ser ut att komma ur samma palett.
  */
 const PALETTE = [
   '#1976d2', '#00897b', '#43a047', '#fb8c00',
@@ -59,36 +78,36 @@ export function paletteColor(seed: string): string {
   return PALETTE[hash % PALETTE.length];
 }
 
-/** Jämförelsenyckel för ansvarig. Skiftläge och blanksteg ska inte skapa två personer. */
-export function normalizeAssignee(name: string): string {
+/** Jämförelsenyckel. Skiftläge och blanksteg ska inte skapa två skilda etiketter. */
+export function normalizeLabel(name: string): string {
   return name.trim().toLowerCase();
 }
 
-export function assigneeColor(name: string): string {
-  return paletteColor(normalizeAssignee(name));
+export function labelColor(name: string): string {
+  return paletteColor(normalizeLabel(name));
 }
 
-export interface AssigneeProgress {
+export interface LabelProgress {
   /** Stavningen som skrevs in först — visas som den är. */
   name: string;
   checked: number;
   total: number;
 }
 
-/** Alla ansvariga i listan med sin egen delsumma, plus antalet ofördelade punkter. */
-export function assigneeSummary(
+/** Varje etikett i listan med sin egen delsumma, plus antalet punkter utan etikett. */
+export function labelSummary(
   categories: Category[],
-): { people: AssigneeProgress[]; unassigned: number } {
-  const byKey = new Map<string, AssigneeProgress>();
-  let unassigned = 0;
+): { labels: LabelProgress[]; unlabelled: number } {
+  const byKey = new Map<string, LabelProgress>();
+  let unlabelled = 0;
 
   for (const c of listItems(categories)) {
-    const name = c.assignee?.trim();
+    const name = c.label?.trim();
     if (!name) {
-      if (!c.checked) unassigned++;
+      if (!c.checked) unlabelled++;
       continue;
     }
-    const key = normalizeAssignee(name);
+    const key = normalizeLabel(name);
     const entry = byKey.get(key) ?? { name, checked: 0, total: 0 };
     entry.total++;
     if (c.checked) entry.checked++;
@@ -96,18 +115,18 @@ export function assigneeSummary(
   }
 
   return {
-    people: [...byKey.values()].sort((a, b) => a.name.localeCompare(b.name, 'sv')),
-    unassigned,
+    labels: [...byKey.values()].sort((a, b) => a.name.localeCompare(b.name, 'sv')),
+    unlabelled,
   };
 }
 
-/** Namn som redan används i listan — underlag för autokomplettering. */
-export function existingAssignees(categories: Category[]): string[] {
+/** Etiketter som redan används i listan — underlag för autokomplettering. */
+export function existingLabels(categories: Category[]): string[] {
   const byKey = new Map<string, string>();
   for (const c of listItems(categories)) {
-    const name = c.assignee?.trim();
-    if (name && !byKey.has(normalizeAssignee(name))) {
-      byKey.set(normalizeAssignee(name), name);
+    const name = c.label?.trim();
+    if (name && !byKey.has(normalizeLabel(name))) {
+      byKey.set(normalizeLabel(name), name);
     }
   }
   return [...byKey.values()].sort((a, b) => a.localeCompare(b, 'sv'));
@@ -141,6 +160,11 @@ export interface Workspace {
   lastActivityAt?: any;
   /** Token granting anyone with the link full membership. */
   inviteToken?: string;
+  /**
+   * Vad `Category.label` kallas i den här listan — "Ansvarig", "Butik", "Dag".
+   * Tomt betyder standardordet. Titelform och singular; se `labelNameOf`.
+   */
+  labelName?: string;
 }
 
 export interface UserProfile {

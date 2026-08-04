@@ -191,6 +191,11 @@ export class WorkspaceService {
     await updateDoc(doc(this.firestore, 'workspaces', workspaceId), { notes });
   }
 
+  /** Vad etiketterna kallas i listan. Tom sträng betyder standardordet. */
+  async updateLabelName(workspaceId: string, labelName: string): Promise<void> {
+    await updateDoc(doc(this.firestore, 'workspaces', workspaceId), { labelName });
+  }
+
   async archiveWorkspace(workspaceId: string): Promise<void> {
     await updateDoc(doc(this.firestore, 'workspaces', workspaceId), { archived: true });
   }

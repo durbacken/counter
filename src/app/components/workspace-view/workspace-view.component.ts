@@ -9,7 +9,7 @@ import { MatCheckboxModule } from '@angular/material/checkbox';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { WorkspaceService } from '../../services/workspace.service';
 import {
-  Category, Workspace, assigneeColor, listItems, sectionProgress,
+  Category, Workspace, labelColor, listItems, sectionProgress,
 } from '../../models/counter.model';
 
 interface ViewState {
@@ -62,10 +62,10 @@ interface ViewState {
                       <mat-checkbox [checked]="cat.checked ?? false" [disabled]="true" class="cat-checkbox">
                         {{ cat.name }}
                       </mat-checkbox>
-                      @if (cat.assignee) {
-                        <span class="assignee-chip">
-                          <span class="assignee-dot" [style.background]="assigneeColor(cat.assignee)"></span>
-                          {{ cat.assignee }}
+                      @if (cat.label) {
+                        <span class="label-chip">
+                          <span class="label-dot" [style.background]="labelColor(cat.label)"></span>
+                          {{ cat.label }}
                         </span>
                       }
                     </div>
@@ -206,7 +206,7 @@ interface ViewState {
 
     .cat-checkbox { flex: 1; font-size: 16px; min-width: 0; }
 
-    .assignee-chip {
+    .label-chip {
       display: flex;
       align-items: center;
       gap: 5px;
@@ -219,7 +219,7 @@ interface ViewState {
       white-space: nowrap;
     }
 
-    .assignee-dot { width: 9px; height: 9px; border-radius: 50%; flex-shrink: 0; }
+    .label-dot { width: 9px; height: 9px; border-radius: 50%; flex-shrink: 0; }
 
     .progress-summary {
       background: var(--surface);
@@ -305,7 +305,7 @@ export class WorkspaceViewComponent {
     return sectionProgress(categories, section);
   }
 
-  assigneeColor(name: string): string {
-    return assigneeColor(name);
+  labelColor(name: string): string {
+    return labelColor(name);
   }
 }

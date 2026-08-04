@@ -23,7 +23,9 @@ import { WorkspaceService } from '../../services/workspace.service';
 import { ConfirmDialogComponent } from '../confirm-dialog/confirm-dialog.component';
 import { FooterComponent } from '../footer/footer.component';
 import { ChangeHistoryComponent } from '../change-history/change-history.component';
-import { Category, ChangeEvent, Workspace, assigneeColor } from '../../models/counter.model';
+import {
+  Category, ChangeEvent, DEFAULT_LABEL_NAME, Workspace, labelColor,
+} from '../../models/counter.model';
 
 @Component({
   selector: 'app-admin',
@@ -64,6 +66,10 @@ export class AdminComponent implements OnInit {
   notesInput = '';
   private notesInitialized = false;
   private notesTimer?: ReturnType<typeof setTimeout>;
+  labelNameInput = '';
+  private labelNameInitialized = false;
+  private labelNameTimer?: ReturnType<typeof setTimeout>;
+  readonly defaultLabelName = DEFAULT_LABEL_NAME;
   newCategoryName = '';
   editingId: string | null = null;
   editingName = '';
@@ -108,6 +114,8 @@ export class AdminComponent implements OnInit {
     this.destroyRef.onDestroy(() => {
       clearTimeout(this.notesTimer);
       this.saveNotes();
+      clearTimeout(this.labelNameTimer);
+      this.saveLabelName();
     });
 
     const workspace$ = this.route.paramMap.pipe(
@@ -123,6 +131,10 @@ export class AdminComponent implements OnInit {
         if (!this.notesInitialized) {
           this.notesInput = workspace.notes ?? '';
           this.notesInitialized = true;
+        }
+        if (!this.labelNameInitialized) {
+          this.labelNameInput = workspace.labelName ?? '';
+          this.labelNameInitialized = true;
         }
         const isPrivileged = workspace.ownerId === user?.uid ||
           (workspace.admins ?? []).includes(user?.uid ?? '');
@@ -185,6 +197,16 @@ export class AdminComponent implements OnInit {
     this.workspaceService.updateNotes(this.cachedWorkspaceId, this.notesInput.trim());
   }
 
+  onLabelNameChange(): void {
+    clearTimeout(this.labelNameTimer);
+    this.labelNameTimer = setTimeout(() => this.saveLabelName(), 800);
+  }
+
+  saveLabelName(): void {
+    if (!this.cachedWorkspaceId) return;
+    this.workspaceService.updateLabelName(this.cachedWorkspaceId, this.labelNameInput.trim());
+  }
+
   togglePublic(isPublic: boolean): void {
     this.workspaceService.setPublic(this.workspaceId, isPublic);
   }
@@ -194,8 +216,8 @@ export class AdminComponent implements OnInit {
     this.snackbar.open('Länk kopierad!', 'Stäng', { duration: 2500 });
   }
 
-  assigneeColor(name: string): string {
-    return assigneeColor(name);
+  labelColor(name: string): string {
+    return labelColor(name);
   }
 
   startEdit(category: Category): void {

@@ -141,6 +141,10 @@ export class DevWorkspaceService {
     this.patchWorkspace(workspaceId, { notes });
   }
 
+  async updateLabelName(workspaceId: string, labelName: string): Promise<void> {
+    this.patchWorkspace(workspaceId, { labelName });
+  }
+
   async archiveWorkspace(workspaceId: string): Promise<void> {
     this.patchWorkspace(workspaceId, { archived: true });
   }
