@@ -243,12 +243,22 @@
                     <mat-icon class="edit-checked-indicator">{{ category.checked ? 'check_box' : 'check_box_outline_blank' }}</mat-icon>
                     <span class="category-name" [class.edit-checked]="category.checked">{{ category.name }}</span>
                     <div class="inline-row-actions">
-                      <button mat-icon-button
-                              [class.has-assignee]="category.assignee"
-                              (click)="openAssigneeDialog(category, workspace.categories)"
-                              [attr.aria-label]="category.assignee ? ('Ansvarig: ' + category.assignee) : 'Sätt ansvarig'">
-                        <mat-icon>{{ category.assignee ? 'person' : 'person_add_alt' }}</mat-icon>
-                      </button>
+                      <!-- Knappen är också visningen: i redigeringsläget måste man se
+                           vilket värde som är satt, inte bara att något är satt. -->
+                      @if (category.assignee) {
+                        <button class="assignee-edit-chip"
+                                (click)="openAssigneeDialog(category, workspace.categories)"
+                                [attr.aria-label]="'Ansvarig: ' + category.assignee + '. Tryck för att ändra.'">
+                          <span class="assignee-dot" [style.background]="assigneeColor(category.assignee)"></span>
+                          <span class="assignee-edit-chip-name">{{ category.assignee }}</span>
+                        </button>
+                      } @else {
+                        <button mat-icon-button
+                                (click)="openAssigneeDialog(category, workspace.categories)"
+                                aria-label="Sätt ansvarig">
+                          <mat-icon>person_add_alt</mat-icon>
+                        </button>
+                      }
                       <button mat-icon-button (click)="startInlineEdit(category)" aria-label="Redigera">
                         <mat-icon>edit</mat-icon>
                       </button>
