@@ -299,9 +299,12 @@
                       }
                     </div>
                     @if (category.label) {
+                      <!-- Pricken sist: chippet är högerställt, så bara det som
+                           ligger längst till höger hamnar i en rak kolumn. Med
+                           pricken först varierade den med namnets längd. -->
                       <span class="label-chip" [class.label-chip-done]="category.checked">
+                        <span class="label-chip-name">{{ category.label }}</span>
                         <span class="label-dot" [style.background]="labelColor(workspace.categories, category.label)"></span>
-                        {{ category.label }}
                       </span>
                     }
                   }

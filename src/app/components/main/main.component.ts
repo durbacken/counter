@@ -1016,17 +1016,20 @@ export class MainComponent {
       const label = cat.label?.trim();
       let reserved = 0;
       if (label) {
+        // Pricken sist, i linje med appen: högerställt innehåll radar bara upp
+        // sig om det som ligger längst till höger är det som har fast bredd.
         ctx.font = '12px system-ui, sans-serif';
         const dot = 8;
-        const chipW = dot + 5 + ctx.measureText(label).width;
+        const textW = ctx.measureText(label).width;
+        const chipW = textW + 6 + dot;
         reserved = chipW + 12;
         const chipY = y + ROW / 2;
+        ctx.fillStyle = '#757575';
+        ctx.fillText(label, W - PAD - chipW, chipY + 4);
         ctx.fillStyle = labelColorIn(workspace.categories, label);
         ctx.beginPath();
-        ctx.arc(W - PAD - chipW + dot / 2, chipY, dot / 2, 0, Math.PI * 2);
+        ctx.arc(W - PAD - dot / 2, chipY, dot / 2, 0, Math.PI * 2);
         ctx.fill();
-        ctx.fillStyle = '#757575';
-        ctx.fillText(label, W - PAD - chipW + dot + 5, chipY + 4);
       }
 
       // Category name (truncate if needed)

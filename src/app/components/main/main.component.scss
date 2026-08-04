@@ -221,14 +221,19 @@
 .label-chip {
   display: flex;
   align-items: center;
-  gap: 5px;
+  gap: 6px;
   flex-shrink: 0;
   font-size: 12px;
   color: var(--text-secondary);
   max-width: 40%;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+
+  /* Truncering ligger på namnet, inte på chippet — pricken ska aldrig kapas. */
+  .label-chip-name {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
 
   &.label-chip-done { opacity: 0.5; }
 }

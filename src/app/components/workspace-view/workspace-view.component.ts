@@ -64,8 +64,8 @@ interface ViewState {
                       </mat-checkbox>
                       @if (cat.label) {
                         <span class="label-chip">
+                          <span class="label-chip-name">{{ cat.label }}</span>
                           <span class="label-dot" [style.background]="labelColor(ws.categories, cat.label)"></span>
-                          {{ cat.label }}
                         </span>
                       }
                     </div>
@@ -209,14 +209,18 @@ interface ViewState {
     .label-chip {
       display: flex;
       align-items: center;
-      gap: 5px;
+      gap: 6px;
       flex-shrink: 0;
       font-size: 12px;
       color: var(--text-secondary);
       max-width: 40%;
-      overflow: hidden;
-      text-overflow: ellipsis;
-      white-space: nowrap;
+
+      .label-chip-name {
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
     }
 
     .label-dot { width: 9px; height: 9px; border-radius: 50%; flex-shrink: 0; }
