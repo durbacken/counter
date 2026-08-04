@@ -435,6 +435,25 @@
   &.section-row-collapsed .section-name { opacity: 0.75; }
 }
 
+.list-empty-hint {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 14px 16px;
+  font-size: 13px;
+  color: var(--text-secondary);
+
+  mat-icon {
+    font-size: 18px;
+    width: 18px;
+    height: 18px;
+    flex-shrink: 0;
+  }
+
+  span { flex: 1; min-width: 0; }
+  button { flex-shrink: 0; }
+}
+
 .add-hint {
   font-size: 11px;
   color: var(--text-secondary);

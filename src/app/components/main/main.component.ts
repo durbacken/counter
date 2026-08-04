@@ -273,13 +273,18 @@ export class MainComponent {
     // I redigeringsläget måste raderna ligga 1:1 mot arrayen — annars pekar drag-index fel.
     if (this.editMode) return categories;
 
-    // Ett aktivt ansvarsfilter är en uttrycklig fråga, så varken ihopfällda
-    // rubriker eller "dölj klara" får gömma träffar.
+    // Ett aktivt etikettfilter plattar tillfälligt ut strukturen: ihopfällda
+    // rubriker åsidosätts, annars skulle sammanställningens siffror inte stämma
+    // med det som syns. "Dölj klara" åsidosätts däremot INTE — det är en
+    // uttrycklig inställning som står som aktiv i stripen, och filtret återtar
+    // den inte. Att låta en synligt påslagen toggle tyst sluta gälla läser som
+    // en bugg.
     if (this.labelFilter) {
       const wantUnlabelled = this.isFilteringUnlabelled();
       const matched: Category[] = [];
       for (const c of categories) {
         if (c.isSection) { matched.push(c); continue; }
+        if (this.hideChecked && c.checked) continue;
         const key = c.label ? normalizeLabel(c.label) : null;
         if (wantUnlabelled ? !key : key === this.labelFilter) matched.push(c);
       }
@@ -318,7 +323,11 @@ export class MainComponent {
         const { checked, total } = this.sectionProgress(categories, category);
         return {
           category, isSection: true, checked, total,
-          collapsed: this.isCollapsed(category.id),
+          // Under ett filter visas gruppens punkter oavsett ihopfällning, så
+          // pilen måste visa expanderat läge — annars pekar den åt fel håll
+          // mot innehållet under sig. Det sparade läget rörs inte och kommer
+          // tillbaka när filtret släpps.
+          collapsed: this.labelFilter ? false : this.isCollapsed(category.id),
           showDivider: false,
         };
       }

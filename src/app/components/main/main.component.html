@@ -175,9 +175,10 @@
 
       <!-- ─── Checkbox mode ─────────────────────────── -->
       @if ((workspace.mode ?? 'counter') === 'checkbox') {
+        @let rows = listRows(workspace.categories);
         <div class="category-list" [class.compact]="compactView && !editMode"
              cdkDropList (cdkDropListDropped)="dropCategory($event, workspace.categories)">
-          @for (row of listRows(workspace.categories); track row.category.id) {
+          @for (row of rows; track row.category.id) {
             @let category = row.category;
             <div cdkDrag [cdkDragDisabled]="!editMode">
               @if (row.isSection) {
@@ -291,6 +292,28 @@
                 </div>
               }
               @if (row.showDivider) { <mat-divider /> }
+            </div>
+          }
+          <!-- Filter och "dölj klara" kan tillsammans dölja allt. Utan detta
+               blir listan bara en tom yta, vilket är svårare att förstå än
+               buggen den ersatte. -->
+          @if (!editMode && !rows.length) {
+            <div class="list-empty-hint">
+              <mat-icon>filter_alt_off</mat-icon>
+              <span>
+                @if (labelFilter && hideChecked) {
+                  Inget kvar att visa — allt med den etiketten är klart och avklarade är dolda.
+                } @else if (labelFilter) {
+                  Inga punkter med den etiketten.
+                } @else {
+                  Allt är klart, och avklarade är dolda.
+                }
+              </span>
+              @if (labelFilter) {
+                <button mat-button (click)="labelFilter = null">Rensa filter</button>
+              } @else {
+                <button mat-button (click)="hideChecked = false">Visa alla</button>
+              }
             </div>
           }
           @if (editMode) {
