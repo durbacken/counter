@@ -385,10 +385,20 @@ export class MainComponent {
     return this.draftNames.some(n => n.trim().length > 0);
   }
 
-  async saveDraftCategories(existingCategories: Category[]): Promise<void> {
+  async saveDraftCategories(existingCategories: Category[], allowSections = false): Promise<void> {
     const names = this.draftNames.map(n => n.trim()).filter(n => n.length > 0);
     if (!names.length) return;
-    const newCategories: Category[] = names.map(name => ({ id: crypto.randomUUID(), name, count: 0 }));
+    // Kolon-genvägen gäller även här. Annars gör samma inskrivna text olika
+    // saker beroende på vilken av de två inmatningarna man råkade använda.
+    const newCategories: Category[] = names.flatMap(raw => {
+      const asSection = allowSections && raw.endsWith(':');
+      const name = asSection ? raw.slice(0, -1).trim() : raw;
+      if (!name) return [];
+      return [asSection
+        ? { id: crypto.randomUUID(), name, count: 0, isSection: true }
+        : { id: crypto.randomUUID(), name, count: 0 }];
+    });
+    if (!newCategories.length) return;
     await this.workspaceService.updateCategories(this.workspaceId, [...existingCategories, ...newCategories]);
     this.closeAddPanel();
   }
@@ -535,6 +545,47 @@ export class MainComponent {
     const updated = [...categories, newCategory];
     this.workspaceService.updateCategories(this.workspaceId, updated);
     this.newInlineCategoryName = '';
+  }
+
+  /**
+   * Gör om en befintlig punkt till rubrik eller tillbaka. Behövs för att
+   * fältet inbjuder till att skriva punkter — den som inte förstod
+   * rubrikknappen har redan hela listan inskriven som punkter.
+   */
+  convertRow(category: Category, categories: Category[]): void {
+    const toSection = !category.isSection;
+
+    const apply = () => {
+      const updated = categories.map(c => {
+        if (c.id !== category.id) return c;
+        const next: Category = { ...c };
+        if (toSection) {
+          next.isSection = true;
+          // En rubrik har inget eget tillstånd. Historiken ligger kvar i
+          // Firestore och syns igen om raden görs till punkt på nytt.
+          delete next.checked;
+          delete next.label;
+        } else {
+          delete next.isSection;
+        }
+        return next;
+      });
+      this.workspaceService.updateCategories(this.workspaceId, updated);
+      this.cancelInlineEdit();
+    };
+
+    // Bekräfta bara när något synligt faktiskt går förlorat.
+    if (toSection && category.checked) {
+      this.dialog.open(ConfirmDialogComponent, {
+        data: {
+          title: 'Gör till rubrik',
+          message: `"${category.name}" är avbockad. En rubrik kan inte bockas av, så markeringen försvinner. Historiken finns kvar.`,
+          confirmText: 'Gör till rubrik',
+        }
+      }).afterClosed().subscribe(confirmed => { if (confirmed) apply(); });
+      return;
+    }
+    apply();
   }
 
   /** "Rubrik"-knappen — samma resultat som att avsluta med kolon. */

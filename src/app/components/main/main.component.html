@@ -184,17 +184,25 @@
               @if (row.isSection) {
                 <div class="section-row" [class.section-row-collapsed]="row.collapsed">
                   @if (editMode && editingCategoryId === category.id) {
-                    <input class="inline-edit-input"
-                           [(ngModel)]="editingCategoryName"
-                           (keydown.enter)="saveInlineEdit(workspace.categories)"
-                           (keydown.escape)="cancelInlineEdit()"
-                           autocomplete="off" />
-                    <div class="inline-edit-actions">
-                      <button mat-icon-button (click)="saveInlineEdit(workspace.categories)" aria-label="Spara">
-                        <mat-icon>check</mat-icon>
-                      </button>
-                      <button mat-icon-button (click)="cancelInlineEdit()" aria-label="Avbryt">
-                        <mat-icon>close</mat-icon>
+                    <div class="inline-edit-wrap">
+                      <div class="inline-edit-main">
+                        <input class="inline-edit-input"
+                               [(ngModel)]="editingCategoryName"
+                               (keydown.enter)="saveInlineEdit(workspace.categories)"
+                               (keydown.escape)="cancelInlineEdit()"
+                               autocomplete="off" />
+                        <div class="inline-edit-actions">
+                          <button mat-icon-button (click)="saveInlineEdit(workspace.categories)" aria-label="Spara">
+                            <mat-icon>check</mat-icon>
+                          </button>
+                          <button mat-icon-button (click)="cancelInlineEdit()" aria-label="Avbryt">
+                            <mat-icon>close</mat-icon>
+                          </button>
+                        </div>
+                      </div>
+                      <button class="convert-btn" (click)="convertRow(category, workspace.categories)">
+                        <mat-icon>check_box_outline_blank</mat-icon>
+                        Gör till vanlig punkt
                       </button>
                     </div>
                   } @else if (editMode) {
@@ -226,17 +234,25 @@
               } @else {
                 <div class="category-row checkbox-row">
                   @if (editMode && editingCategoryId === category.id) {
-                    <input class="inline-edit-input"
-                           [(ngModel)]="editingCategoryName"
-                           (keydown.enter)="saveInlineEdit(workspace.categories)"
-                           (keydown.escape)="cancelInlineEdit()"
-                           autocomplete="off" />
-                    <div class="inline-edit-actions">
-                      <button mat-icon-button (click)="saveInlineEdit(workspace.categories)" aria-label="Spara">
-                        <mat-icon>check</mat-icon>
-                      </button>
-                      <button mat-icon-button (click)="cancelInlineEdit()" aria-label="Avbryt">
-                        <mat-icon>close</mat-icon>
+                    <div class="inline-edit-wrap">
+                      <div class="inline-edit-main">
+                        <input class="inline-edit-input"
+                               [(ngModel)]="editingCategoryName"
+                               (keydown.enter)="saveInlineEdit(workspace.categories)"
+                               (keydown.escape)="cancelInlineEdit()"
+                               autocomplete="off" />
+                        <div class="inline-edit-actions">
+                          <button mat-icon-button (click)="saveInlineEdit(workspace.categories)" aria-label="Spara">
+                            <mat-icon>check</mat-icon>
+                          </button>
+                          <button mat-icon-button (click)="cancelInlineEdit()" aria-label="Avbryt">
+                            <mat-icon>close</mat-icon>
+                          </button>
+                        </div>
+                      </div>
+                      <button class="convert-btn" (click)="convertRow(category, workspace.categories)">
+                        <mat-icon>segment</mat-icon>
+                        Gör till rubrik
                       </button>
                     </div>
                   } @else if (editMode) {
@@ -318,23 +334,35 @@
           }
           @if (editMode) {
             <mat-divider />
+            <!-- Fältet hette "Ny punkt…" medan knappen intill skapade en rubrik.
+                 Etiketten motsade affordansen, och den som skulle skapa en grupp
+                 skrev därför in en punkt och tryckte plus. Neutralt fält, och två
+                 likvärdiga knappar som säger vad de gör. -->
             <div class="inline-add-row">
               <input class="inline-add-input" [(ngModel)]="newInlineCategoryName"
                      (keydown.enter)="addInlineCategory(workspace.categories, true)"
-                     placeholder="Ny punkt…" autocomplete="off" />
-              <button mat-button class="add-section-btn"
-                      [disabled]="!newInlineCategoryName.trim()"
-                      (click)="addInlineSection(workspace.categories)">
-                Rubrik
-              </button>
-              <button mat-icon-button color="primary"
+                     placeholder="Skriv ett namn…" autocomplete="off" />
+            </div>
+            <div class="add-actions">
+              <button mat-flat-button color="primary" class="add-action"
                       [disabled]="!newInlineCategoryName.trim()"
                       (click)="addInlineCategory(workspace.categories, true)">
                 <mat-icon>add</mat-icon>
+                Punkt
+              </button>
+              <button mat-stroked-button class="add-action"
+                      [disabled]="!newInlineCategoryName.trim()"
+                      (click)="addInlineSection(workspace.categories)">
+                <mat-icon>segment</mat-icon>
+                Rubrik
               </button>
             </div>
             <p class="add-hint">
-              Avsluta med <strong>:</strong> för en rubrik, eller
+              En <strong>rubrik</strong> delar upp listan i grupper med egen delsumma —
+              t.ex. "Mat" och "Gäster". Punkterna under den hör till gruppen.
+            </p>
+            <p class="add-hint add-hint-shortcut">
+              Genväg: avsluta med <strong>:</strong> för en rubrik, eller
               <strong>&#64;Namn</strong> / <strong>#Namn</strong> för att sätta {{ labelNameLower(workspace) }}.
             </p>
           }
@@ -483,6 +511,12 @@
           @if (addPanelOpen) {
             <div class="add-panel">
               <p class="add-panel-title">Lägg till punkter</p>
+              @if ((workspace.mode ?? 'counter') === 'checkbox') {
+                <p class="add-panel-hint">
+                  Avsluta ett namn med <strong>:</strong> för att göra det till en rubrik
+                  som delar upp listan i grupper.
+                </p>
+              }
               @for (name of draftNames; track $index) {
                 <div class="draft-row">
                   <input class="draft-input"
@@ -502,7 +536,7 @@
                 <button mat-button (click)="closeAddPanel()">Avbryt</button>
                 <button mat-flat-button color="primary"
                         [disabled]="!hasAnyDraft"
-                        (click)="saveDraftCategories(workspace.categories)">
+                        (click)="saveDraftCategories(workspace.categories, (workspace.mode ?? 'counter') === 'checkbox')">
                   <mat-icon>check</mat-icon>
                   Spara
                 </button>

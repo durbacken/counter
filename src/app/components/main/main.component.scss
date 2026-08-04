@@ -458,17 +458,70 @@
   font-size: 11px;
   color: var(--text-secondary);
   margin: 0;
-  padding: 0 16px 10px;
+  padding: 0 16px 4px;
+  line-height: 1.5;
 
   strong { font-weight: 700; }
+
+  /* Genvägarna är för den som redan förstått grundfallet — dämpade så att
+     förklaringen ovanför är den som läses först. */
+  &.add-hint-shortcut {
+    opacity: 0.75;
+    padding-bottom: 12px;
+  }
 }
 
-.add-section-btn {
-  flex-shrink: 0;
-  font-size: 12px;
+/* Två likvärdiga knappar på egen rad. Inline blev för trångt på 375 px när
+   båda skulle ha läsbara etiketter. */
+.add-actions {
+  display: flex;
+  gap: 8px;
+  padding: 2px 16px 10px;
+
+  .add-action {
+    flex: 1;
+    font-size: 13px;
+
+    mat-icon {
+      font-size: 18px;
+      width: 18px;
+      height: 18px;
+      margin-right: 2px;
+    }
+  }
+}
+
+/* Konvertera rad — visas medan raden redigeras, där man tittar när man vill
+   ändra något på den. */
+.inline-edit-wrap {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
   min-width: 0;
-  padding: 0 8px;
-  color: var(--text-secondary);
+  gap: 2px;
+  padding: 6px 0;
+}
+
+.inline-edit-main {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.convert-btn {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  align-self: flex-start;
+  background: none;
+  border: none;
+  cursor: pointer;
+  font-family: inherit;
+  font-size: 12px;
+  color: var(--primary, #1976d2);
+  padding: 2px 0;
+
+  mat-icon { font-size: 16px; width: 16px; height: 16px; }
 }
 
 .category-row {
@@ -697,7 +750,16 @@
   font-size: 15px;
   font-weight: 600;
   color: var(--text-primary);
+  margin: 0 0 4px;
+}
+
+.add-panel-hint {
+  font-size: 11px;
+  color: var(--text-secondary);
   margin: 0 0 12px;
+  line-height: 1.5;
+
+  strong { font-weight: 700; }
 }
 
 .draft-row {
