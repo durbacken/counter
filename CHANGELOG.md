@@ -4,6 +4,31 @@
 > (sticky progress strip, hide-checked, `/owner` admin page, undo removal) were never
 > logged here.
 
+> The 2026-08-03 and 2026-08-04 entries were written from the same working session,
+> split at the point the app was redeployed.
+
+## 2026-08-04
+
+### Added
+- **Labels on checklist items** (`Category.label`). Free text on purpose, not a member reference: the person responsible often does not use the app, and the same field equally holds a shop, a weekday or a room. Colour is **derived** from the name via `paletteColor()`, so nobody picks one and a colour is always decoration on top of readable text
+- **Per-label progress under the list** — "Andreas 2 av 5 klara" plus an "Utan etikett" row. This is what makes labels worth having; coloured dots on their own answer no question
+- **Filtering**: those summary rows are buttons. Tapping one filters the list, which gives "show mine" without forcing a third toggle into the progress strip, where there is no room on a 375px screen
+- **Each list names the concept itself** (`Workspace.labelName`, set in settings → Etiketter, debounced like notes). The party planner sets "Ansvarig", a shopping list sets "Butik"; empty falls back to "Etikett". All copy uses the singular form ("Per butik", "Utan dag") because a user-supplied word cannot be inflected into Swedish plural correctly
+- Two ways to set a label, matching the rubrik pattern: `Tårta @Andreas` or `Mjölk #ICA` in the inline add field (both sigils do the same thing), or a button per row in edit mode opening a dialog that offers names already in use as tappable chips
+- Labels render in the PNG export, the public `/view` page and settings
+
+### Changed
+- The concept shipped as "Ansvarig" and was generalised the same day. The machinery was never person-specific — only the presentation was. Renamed to "Etikett" with the `label` icon, and `assignee` → `label` in Firestore, which was free because the feature had not been pushed yet. "Stämpel" was considered and rejected: a stamp reads as *approved/done*, colliding with what the checkbox already means on the same row
+- `sectionProgress` and the avatar palette moved into `counter.model.ts`; both had been duplicated into `workspace-view`. `wsColor()` delegates to `paletteColor()` with the original hash, so existing workspace colours are unchanged
+
+### Fixed
+- **A label filter no longer hides the fact that "dölj klara" is on.** Filtering showed completed items even with hide-checked active. The two now compose; only collapsed rubriker are overridden, because those are structural convenience whereas hide-checked is an explicit setting shown as active in the strip
+- While a filter is active, section headers report expanded — the chevron used to point "collapsed" above visible rows
+- In edit mode the label button now shows the *value*, not just that one is set. It previously only changed colour, which was useless exactly where you go to fix it
+- A checklist that matches nothing (filter plus hide-checked, or hide-checked with everything done) now explains which setting is hiding things, with a button to undo that one, instead of rendering a blank list area
+
+---
+
 ## 2026-08-03
 
 ### Added

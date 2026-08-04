@@ -13,7 +13,9 @@ A Progressive Web App (PWA) for shared real-time counting and checklists. Create
 - "Last changed by" shown under each category and on each workspace list card
 - Drag-to-reorder categories directly from the main view (edit mode)
 - **Group checklist items under rubrik headings** — tap to collapse, each shows its own `3/7` progress
+- **Label each item** with a short free-text tag: a person who need not have the app, a shop, a day, a room. Colour is derived from the name, so nobody picks one. Per-label progress under the list, and tapping a row filters to it. Each list names the concept itself — "Ansvarig", "Butik", "Dag"
 - **Hide completed items** plus a sticky progress strip, on checklists with 5 or more items
+- **Compact view** for long checklists — tighter rows, no "last changed by" line
 - Reset individual categories or all at once; resets are written to the change history
 - Duplicate a workspace (same structure, zeroed values)
 - Archive workspaces instead of deleting; restore or permanently delete from the archived section
@@ -120,11 +122,12 @@ src/
   members: string[]               // uids
   memberEmails: { uid: email }    // cached for display
   admins?: string[]               // uids with co-admin rights
-  categories: [{ id, name, count, checked?, isSection? }]
+  categories: [{ id, name, count, checked?, isSection?, label? }]
   notes?: string
   archived?: boolean
   isPublic?: boolean
   inviteToken?: string            // grants membership to anyone with the link
+  labelName?: string              // what Category.label is called in this list
   enableHistory?: boolean
   enableComments?: boolean
   lastActivityAt?: Timestamp      // stamped on every logChange
@@ -142,6 +145,19 @@ The `changes` subcollection is an append-only log: members may create entries an
 #### Grouping (`isSection`)
 
 A checklist group is not a separate entity. A rubrik is a row in the same ordered `categories` array with `isSection: true`, and the group is everything between it and the next section row. Consequence: **anything that counts items must filter section rows out first**, via `listItems()` in `counter.model.ts`. That covers progress %, "x av y klara", chart bars, workspace-list meta, `/owner` counts and the PNG export.
+
+#### Labels (`label` + `labelName`)
+
+`Category.label` is deliberately free text, not a member reference — the person responsible often does not use the app at all, and the same field equally holds a shop or a weekday. `Workspace.labelName` decides what the concept is *called* in that list, defaulting to "Etikett".
+
+Two things follow that are easy to break:
+
+- **Colour is derived, never chosen** (`paletteColor()` hashes the name). So a colour is always decoration on top of readable text, never the only carrier of meaning. Don't add a colour picker.
+- **All copy uses the singular form** — "Per butik", "Utan dag". A user-supplied word cannot be inflected into Swedish plural correctly, so the wording is written never to need it.
+
+Free text can fragment the per-label counts, so grouping compares via `normalizeLabel()` (case- and whitespace-insensitive) while display keeps the spelling that was typed. The dialog offers names already in use before the text field for the same reason.
+
+A label filter **overrides collapsed rubriker but respects hide-checked**: a collapsed rubrik is structural convenience, while hide-checked is an explicit setting that shows as active in the strip. Only one label per item, on purpose.
 
 ---
 
