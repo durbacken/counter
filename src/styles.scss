@@ -37,6 +37,18 @@ html, body {
   height: 48px !important;
 }
 
+// Helskärmsdialog för textvyn. Måste ligga globalt — panelClass går inte att
+// nå från komponentens scopade stilar.
+.text-edit-panel {
+  .mat-mdc-dialog-surface,
+  .mdc-dialog__surface {
+    border-radius: 0 !important;
+    padding: 0 !important;
+    padding-top: env(safe-area-inset-top) !important;
+  }
+  .mat-mdc-dialog-container { height: 100%; }
+}
+
 // ── Angular Material dark mode overrides ──────────────────────────────────
 @media (prefers-color-scheme: dark) {
 

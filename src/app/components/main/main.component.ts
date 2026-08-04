@@ -26,10 +26,12 @@ import { CommentDialogComponent } from '../comment-dialog/comment-dialog.compone
 import { ChangeHistoryComponent } from '../change-history/change-history.component';
 import { FooterComponent } from '../footer/footer.component';
 import { LabelDialogComponent } from '../label-dialog/label-dialog.component';
+import { TextEditDialogComponent } from '../text-edit-dialog/text-edit-dialog.component';
 import {
   Category, ChangeEvent, ChangeType, LabelProgress, Workspace,
-  labelColorIn, labelNameLower, labelNameOf, labelOrder, labelSummary,
-  listItems, normalizeLabel, paletteColor, sectionProgress,
+  categoriesToText, labelColorIn, labelNameLower, labelNameOf, labelOrder,
+  labelSummary, listItems, normalizeLabel, paletteColor, sectionProgress,
+  textToCategories,
 } from '../../models/counter.model';
 
 /** En rad i checklistan — antingen en punkt eller en rubrik med sin delsumma. */
@@ -586,6 +588,57 @@ export class MainComponent {
       return;
     }
     apply();
+  }
+
+  // ─── Textvy (snabbredigering) ───────────────────────────
+
+  /** Signatur över det som textvyn kan skriva över — för att upptäcka krockar. */
+  private categoriesSignature(categories: Category[]): string {
+    return categories
+      .map(c => [c.id, c.name, c.checked ? 1 : 0, c.isSection ? 1 : 0, c.label ?? ''].join(''))
+      .join('');
+  }
+
+  async openTextEditor(workspace: Workspace): Promise<void> {
+    const openedWith = this.categoriesSignature(workspace.categories);
+
+    const text = await firstValueFrom(
+      this.dialog.open(TextEditDialogComponent, {
+        data: {
+          text: categoriesToText(workspace.categories),
+          labelName: labelNameOf(workspace),
+        },
+        width: '100vw',
+        maxWidth: '100vw',
+        height: '100dvh',
+        maxHeight: '100dvh',
+        panelClass: 'text-edit-panel',
+      }).afterClosed()
+    );
+    if (text === null || text === undefined) return;
+
+    // Listan är delad och i realtid. Sitter man en stund i editorn kan någon
+    // annan ha hunnit ändra — hela arrayen ersätts vid sparning, så utan den
+    // här kontrollen försvinner deras ändringar tyst.
+    const current = await firstValueFrom(this.workspace$);
+    if (this.categoriesSignature(current.categories) !== openedWith) {
+      const proceed = await firstValueFrom(
+        this.dialog.open(ConfirmDialogComponent, {
+          data: {
+            title: 'Listan har ändrats',
+            message: 'Någon annan har ändrat listan medan du redigerade. Sparar du nu ersätts deras ändringar med din text.',
+            confirmText: 'Spara ändå',
+          }
+        }).afterClosed()
+      );
+      if (!proceed) return;
+    }
+
+    await this.workspaceService.updateCategories(
+      this.workspaceId,
+      textToCategories(text, current.categories),
+    );
+    this.exitEditMode();
   }
 
   /** "Rubrik"-knappen — samma resultat som att avsluta med kolon. */

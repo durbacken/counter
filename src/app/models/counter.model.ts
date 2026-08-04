@@ -129,6 +129,88 @@ export function normalizeLabel(name: string): string {
   return name.trim().toLowerCase();
 }
 
+// ─── Textvy (snabbredigering) ──────────────────────────────────────────
+// Formatet är inte nytt: `Rubrik:` och `@Namn` är samma konventioner som
+// tilläggsfältet redan använder. Textvyn exponerar dem bara för hela listan.
+
+const LIST_MARKER = /^[-*•]\s+/;
+const CHECKBOX = /^\[([ xX])\]\s*/;
+/** Ett avslutande @ord eller #ord är etiketten — samma regel som tilläggsfältet. */
+const TRAILING_LABEL = /^(.*\S)\s+[@#](\S+)$/;
+
+/** Kanonisk text för listan. Läses tillbaka av `textToCategories` utan förlust. */
+export function categoriesToText(categories: Category[]): string {
+  const lines: string[] = [];
+  for (const c of categories) {
+    if (c.isSection) {
+      if (lines.length) lines.push('');
+      lines.push(`${c.name}:`);
+      continue;
+    }
+    const label = c.label?.trim() ? ` @${c.label.trim()}` : '';
+    lines.push(`- [${c.checked ? 'x' : ' '}] ${c.name}${label}`);
+  }
+  return lines.join('\n');
+}
+
+/**
+ * Läser texten till kategorier. Medvetet förlåtande: `-`, `*`, `•` eller
+ * inget prefix duger, och `[ ]` behövs inte för att något ska bli en punkt.
+ *
+ * `existing` används bara för att återanvända id:n för rader vars namn och typ
+ * är oförändrade. Då tappar inte historiken och de ihopfällda rubrikerna sin
+ * koppling i onödan — en omdöpt rad räknas som ny.
+ */
+export function textToCategories(text: string, existing: Category[] = []): Category[] {
+  const keyOf = (name: string, isSection: boolean) =>
+    `${isSection ? 's' : 'i'}:${name.trim().toLowerCase()}`;
+
+  const pool = new Map<string, string[]>();
+  for (const c of existing) {
+    const k = keyOf(c.name, !!c.isSection);
+    const ids = pool.get(k);
+    if (ids) ids.push(c.id);
+    else pool.set(k, [c.id]);
+  }
+  // Förbrukas i tur och ordning, så två rader med samma namn får skilda id:n.
+  const takeId = (name: string, isSection: boolean) =>
+    pool.get(keyOf(name, isSection))?.shift() ?? crypto.randomUUID();
+
+  const out: Category[] = [];
+  for (const raw of text.split('\n')) {
+    let line = raw.trim();
+    if (!line) continue;
+
+    line = line.replace(LIST_MARKER, '');
+    const box = line.match(CHECKBOX);
+    let checked = false;
+    if (box) {
+      checked = box[1].toLowerCase() === 'x';
+      line = line.slice(box[0].length).trim();
+    }
+    if (!line) continue;
+
+    // En kryssruta gör raden till en punkt även om namnet slutar med kolon,
+    // så "- [ ] Ring Mats:" inte tolkas som rubrik.
+    if (!box && line.endsWith(':')) {
+      const name = line.slice(0, -1).trim();
+      if (name) out.push({ id: takeId(name, true), name, count: 0, isSection: true });
+      continue;
+    }
+
+    let label = '';
+    const tagged = line.match(TRAILING_LABEL);
+    if (tagged) { line = tagged[1].trim(); label = tagged[2].trim(); }
+    if (!line) continue;
+
+    const item: Category = { id: takeId(line, false), name: line, count: 0 };
+    if (checked) item.checked = true;
+    if (label) item.label = label;
+    out.push(item);
+  }
+  return out;
+}
+
 export interface LabelProgress {
   /** Stavningen som skrevs in först — visas som den är. */
   name: string;

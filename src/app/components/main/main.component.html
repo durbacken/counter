@@ -410,13 +410,19 @@
       }
 
       @if (canAccessSettings$ | async) {
-        <div class="edit-list-toggle">
+        <div class="edit-list-toggle" [class.has-both]="editMode">
           @if (!editMode) {
             <button mat-button class="edit-list-btn" (click)="editMode = true">
               <mat-icon>edit</mat-icon>
               Redigera lista
             </button>
           } @else {
+            @if ((workspace.mode ?? 'counter') === 'checkbox') {
+              <button mat-button class="text-edit-btn" (click)="openTextEditor(workspace)">
+                <mat-icon>notes</mat-icon>
+                Redigera som text
+              </button>
+            }
             <button mat-flat-button color="primary" class="done-edit-btn" (click)="exitEditMode()">
               <mat-icon>check</mat-icon>
               Klar
@@ -547,6 +553,15 @@
               <mat-icon>add</mat-icon>
               Lägg till punkter
             </button>
+            @if ((workspace.mode ?? 'counter') === 'checkbox') {
+              <!-- Vägen in för den som fått en färdig lista skickad som text.
+                   Redigeringsläget finns inte på en tom lista, så utan denna
+                   knappen går det inte att klistra in något. -->
+              <button mat-button class="example-toggle" (click)="openTextEditor(workspace)">
+                <mat-icon>notes</mat-icon>
+                Klistra in en lista som text
+              </button>
+            }
             <button mat-button class="example-toggle" (click)="showExampleHint = !showExampleHint">
               Eller prova ett exempel
               <mat-icon>{{ showExampleHint ? 'expand_less' : 'expand_more' }}</mat-icon>

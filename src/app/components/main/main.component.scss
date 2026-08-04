@@ -923,6 +923,16 @@
   justify-content: flex-end;
   margin-top: 4px;
   margin-bottom: 20px;
+
+  /* I redigeringsläget delar textknappen rad med Klar. */
+  &.has-both { justify-content: space-between; }
+}
+
+.text-edit-btn {
+  font-size: 13px;
+  color: var(--text-secondary);
+
+  mat-icon { font-size: 18px; width: 18px; height: 18px; }
 }
 
 .edit-checked-indicator {
