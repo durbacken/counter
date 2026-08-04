@@ -82,6 +82,11 @@
                 <span class="section-badge">Rubrik</span>
               } @else if ((workspace.mode ?? 'counter') === 'counter') {
                 <span class="count-badge">{{ category.count }}</span>
+              } @else if (category.assignee) {
+                <span class="assignee-badge">
+                  <span class="assignee-dot" [style.background]="assigneeColor(category.assignee)"></span>
+                  {{ category.assignee }}
+                </span>
               }
             </div>
             <button mat-icon-button (click)="startEdit(category)"><mat-icon>edit</mat-icon></button>

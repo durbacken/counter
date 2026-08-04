@@ -91,6 +91,17 @@
   color: var(--text-secondary);
 }
 
+.assignee-badge {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 12px;
+  color: var(--text-secondary);
+  flex-shrink: 0;
+
+  .assignee-dot { width: 9px; height: 9px; border-radius: 50%; flex-shrink: 0; }
+}
+
 .section-badge {
   font-size: 10px;
   letter-spacing: 0.04em;

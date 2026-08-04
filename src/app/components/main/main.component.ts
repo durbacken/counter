@@ -25,7 +25,12 @@ import { ShareDialogComponent } from '../share-dialog/share-dialog.component';
 import { CommentDialogComponent } from '../comment-dialog/comment-dialog.component';
 import { ChangeHistoryComponent } from '../change-history/change-history.component';
 import { FooterComponent } from '../footer/footer.component';
-import { Category, ChangeEvent, ChangeType, Workspace, listItems } from '../../models/counter.model';
+import { AssigneeDialogComponent } from '../assignee-dialog/assignee-dialog.component';
+import {
+  AssigneeProgress, Category, ChangeEvent, ChangeType, Workspace,
+  assigneeColor, assigneeSummary, existingAssignees, listItems,
+  normalizeAssignee, paletteColor, sectionProgress,
+} from '../../models/counter.model';
 
 /** En rad i checklistan — antingen en punkt eller en rubrik med sin delsumma. */
 interface ListRow {
@@ -190,27 +195,89 @@ export class MainComponent {
     this.writeCollapsed();
   }
 
-  /** Punkter och avbockade i gruppen som börjar på den här rubriken. */
   sectionProgress(categories: Category[], section: Category): { checked: number; total: number } {
-    let checked = 0;
-    let total = 0;
-    let inside = false;
-    for (const c of categories) {
-      if (c.isSection) {
-        if (inside) break;
-        inside = c.id === section.id;
-        continue;
-      }
-      if (!inside) continue;
-      total++;
-      if (c.checked) checked++;
-    }
-    return { checked, total };
+    return sectionProgress(categories, section);
+  }
+
+  // ─── Ansvarig ───────────────────────────────────────────
+
+  /** Nyckeln för "ofördelat"-filtret. Normaliserade namn kan aldrig kollidera med den. */
+  private readonly UNASSIGNED = '__unassigned__';
+
+  /** Normaliserat namn, `UNASSIGNED`, eller null när inget filter är aktivt. */
+  assigneeFilter: string | null = null;
+
+  assigneeColor(name: string): string {
+    return assigneeColor(name);
+  }
+
+  summary(categories: Category[]): { people: AssigneeProgress[]; unassigned: number } {
+    return assigneeSummary(categories);
+  }
+
+  isFilteringOn(name: string): boolean {
+    return this.assigneeFilter === normalizeAssignee(name);
+  }
+
+  isFilteringUnassigned(): boolean {
+    return this.assigneeFilter === this.UNASSIGNED;
+  }
+
+  toggleAssigneeFilter(name: string): void {
+    const key = normalizeAssignee(name);
+    this.assigneeFilter = this.assigneeFilter === key ? null : key;
+  }
+
+  toggleUnassignedFilter(): void {
+    this.assigneeFilter = this.isFilteringUnassigned() ? null : this.UNASSIGNED;
+  }
+
+  async openAssigneeDialog(category: Category, categories: Category[]): Promise<void> {
+    const result = await firstValueFrom(
+      this.dialog.open(AssigneeDialogComponent, {
+        data: {
+          categoryName: category.name,
+          current: category.assignee ?? null,
+          existing: existingAssignees(categories),
+        },
+        width: '340px',
+        maxWidth: '95vw',
+      }).afterClosed()
+    );
+    if (result === null || result === undefined) return; // avbrutet
+    const assignee = (result as string).trim();
+    const updated = categories.map(c => {
+      if (c.id !== category.id) return c;
+      const next = { ...c };
+      // Fältet tas bort helt istället för att sparas som tom sträng — Firestore
+      // ska inte hålla skräpvärden som räkningen sedan måste sortera bort.
+      if (assignee) next.assignee = assignee;
+      else delete next.assignee;
+      return next;
+    });
+    await this.workspaceService.updateCategories(this.workspaceId, updated);
   }
 
   visibleCategories(categories: Category[]): Category[] {
     // I redigeringsläget måste raderna ligga 1:1 mot arrayen — annars pekar drag-index fel.
     if (this.editMode) return categories;
+
+    // Ett aktivt ansvarsfilter är en uttrycklig fråga, så varken ihopfällda
+    // rubriker eller "dölj klara" får gömma träffar.
+    if (this.assigneeFilter) {
+      const wantUnassigned = this.isFilteringUnassigned();
+      const matched: Category[] = [];
+      for (const c of categories) {
+        if (c.isSection) { matched.push(c); continue; }
+        const key = c.assignee ? normalizeAssignee(c.assignee) : null;
+        if (wantUnassigned ? !key : key === this.assigneeFilter) matched.push(c);
+      }
+      return matched.filter((c, i) => {
+        if (!c.isSection) return true;
+        const next = matched[i + 1];
+        return !!next && !next.isSection;
+      });
+    }
 
     const shown: Category[] = [];
     let section: Category | null = null;
@@ -418,15 +485,26 @@ export class MainComponent {
   }
 
   addInlineCategory(categories: Category[], allowSections = false): void {
-    const raw = this.newInlineCategoryName.trim();
+    let raw = this.newInlineCategoryName.trim();
     if (!raw) return;
-    // Avslutande kolon skapar en rubrik — snabbvägen när man slår in hela listan.
+
+    // "Tårta @Andreas" sätter ansvarig direkt — snabbvägen när hela listan
+    // slås in i ett svep. Bara ett avslutande @-ord räknas, så en punkt som
+    // heter "Maila @ supporten" påverkas inte.
+    let assignee = '';
+    if (allowSections) {
+      const at = raw.match(/^(.*\S)\s+@(\S+)$/);
+      if (at) { raw = at[1].trim(); assignee = at[2].trim(); }
+    }
+
+    // Avslutande kolon skapar en rubrik — samma sorts snabbväg.
     const asSection = allowSections && raw.endsWith(':');
     const name = asSection ? raw.slice(0, -1).trim() : raw;
     if (!name) return;
     const newCategory: Category = asSection
       ? { id: crypto.randomUUID(), name, count: 0, isSection: true }
       : { id: crypto.randomUUID(), name, count: 0 };
+    if (assignee && !asSection) newCategory.assignee = assignee;
     const updated = [...categories, newCategory];
     this.workspaceService.updateCategories(this.workspaceId, updated);
     this.newInlineCategoryName = '';
@@ -532,15 +610,8 @@ export class MainComponent {
     }
   }
 
-  private readonly WS_COLORS = [
-    '#1976d2', '#00897b', '#43a047', '#fb8c00',
-    '#e53935', '#8e24aa', '#00acc1', '#f4511e',
-    '#5e35b1', '#6d4c41',
-  ];
-
   wsColor(id: string): string {
-    const hash = [...id].reduce((acc, c) => acc + c.charCodeAt(0), 0);
-    return this.WS_COLORS[hash % this.WS_COLORS.length];
+    return paletteColor(id);
   }
 
   lastChangeFor(categoryId: string, changes: ChangeEvent[]): ChangeEvent | null {
@@ -803,11 +874,29 @@ export class MainComponent {
         ctx.stroke();
       }
 
+      // Assignee chip, right-aligned — measured first so the name truncates
+      // around it instead of running underneath.
+      const assignee = cat.assignee?.trim();
+      let reserved = 0;
+      if (assignee) {
+        ctx.font = '12px system-ui, sans-serif';
+        const dot = 8;
+        const chipW = dot + 5 + ctx.measureText(assignee).width;
+        reserved = chipW + 12;
+        const chipY = y + ROW / 2;
+        ctx.fillStyle = assigneeColor(assignee);
+        ctx.beginPath();
+        ctx.arc(W - PAD - chipW + dot / 2, chipY, dot / 2, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#757575';
+        ctx.fillText(assignee, W - PAD - chipW + dot + 5, chipY + 4);
+      }
+
       // Category name (truncate if needed)
       ctx.font = '15px system-ui, sans-serif';
       ctx.fillStyle = cat.checked ? '#212121' : '#757575';
       const textX = PAD + BOX + 12;
-      const maxW = W - textX - PAD;
+      const maxW = W - textX - PAD - reserved;
       let name = cat.name;
       while (ctx.measureText(name).width > maxW && name.length > 1) {
         name = name.slice(0, -1);

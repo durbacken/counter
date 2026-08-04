@@ -23,7 +23,7 @@ import { WorkspaceService } from '../../services/workspace.service';
 import { ConfirmDialogComponent } from '../confirm-dialog/confirm-dialog.component';
 import { FooterComponent } from '../footer/footer.component';
 import { ChangeHistoryComponent } from '../change-history/change-history.component';
-import { Category, ChangeEvent, Workspace } from '../../models/counter.model';
+import { Category, ChangeEvent, Workspace, assigneeColor } from '../../models/counter.model';
 
 @Component({
   selector: 'app-admin',
@@ -192,6 +192,10 @@ export class AdminComponent implements OnInit {
   copyShareUrl(): void {
     this.clipboard.copy(this.shareUrl);
     this.snackbar.open('Länk kopierad!', 'Stäng', { duration: 2500 });
+  }
+
+  assigneeColor(name: string): string {
+    return assigneeColor(name);
   }
 
   startEdit(category: Category): void {

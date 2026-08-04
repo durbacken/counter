@@ -8,7 +8,9 @@ import { MatDividerModule } from '@angular/material/divider';
 import { MatCheckboxModule } from '@angular/material/checkbox';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { WorkspaceService } from '../../services/workspace.service';
-import { Category, Workspace, listItems } from '../../models/counter.model';
+import {
+  Category, Workspace, assigneeColor, listItems, sectionProgress,
+} from '../../models/counter.model';
 
 interface ViewState {
   workspace: Workspace | null;
@@ -60,6 +62,12 @@ interface ViewState {
                       <mat-checkbox [checked]="cat.checked ?? false" [disabled]="true" class="cat-checkbox">
                         {{ cat.name }}
                       </mat-checkbox>
+                      @if (cat.assignee) {
+                        <span class="assignee-chip">
+                          <span class="assignee-dot" [style.background]="assigneeColor(cat.assignee)"></span>
+                          {{ cat.assignee }}
+                        </span>
+                      }
                     </div>
                     @if (!last) { <mat-divider /> }
                   }
@@ -196,7 +204,22 @@ interface ViewState {
       font-variant-numeric: tabular-nums;
     }
 
-    .cat-checkbox { flex: 1; font-size: 16px; }
+    .cat-checkbox { flex: 1; font-size: 16px; min-width: 0; }
+
+    .assignee-chip {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      flex-shrink: 0;
+      font-size: 12px;
+      color: var(--text-secondary);
+      max-width: 40%;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .assignee-dot { width: 9px; height: 9px; border-radius: 50%; flex-shrink: 0; }
 
     .progress-summary {
       background: var(--surface);
@@ -278,21 +301,11 @@ export class WorkspaceViewComponent {
     return Math.round(this.checkedCount(categories) / total * 100);
   }
 
-  /** Punkter och avbockade i gruppen som börjar på den här rubriken. */
   sectionProgress(categories: Category[], section: Category): { checked: number; total: number } {
-    let checked = 0;
-    let total = 0;
-    let inside = false;
-    for (const c of categories) {
-      if (c.isSection) {
-        if (inside) break;
-        inside = c.id === section.id;
-        continue;
-      }
-      if (!inside) continue;
-      total++;
-      if (c.checked) checked++;
-    }
-    return { checked, total };
+    return sectionProgress(categories, section);
+  }
+
+  assigneeColor(name: string): string {
+    return assigneeColor(name);
   }
 }

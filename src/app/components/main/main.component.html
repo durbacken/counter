@@ -243,6 +243,12 @@
                     <mat-icon class="edit-checked-indicator">{{ category.checked ? 'check_box' : 'check_box_outline_blank' }}</mat-icon>
                     <span class="category-name" [class.edit-checked]="category.checked">{{ category.name }}</span>
                     <div class="inline-row-actions">
+                      <button mat-icon-button
+                              [class.has-assignee]="category.assignee"
+                              (click)="openAssigneeDialog(category, workspace.categories)"
+                              [attr.aria-label]="category.assignee ? ('Ansvarig: ' + category.assignee) : 'Sätt ansvarig'">
+                        <mat-icon>{{ category.assignee ? 'person' : 'person_add_alt' }}</mat-icon>
+                      </button>
                       <button mat-icon-button (click)="startInlineEdit(category)" aria-label="Redigera">
                         <mat-icon>edit</mat-icon>
                       </button>
@@ -265,6 +271,12 @@
                         }
                       }
                     </div>
+                    @if (category.assignee) {
+                      <span class="assignee-chip" [class.assignee-chip-done]="category.checked">
+                        <span class="assignee-dot" [style.background]="assigneeColor(category.assignee)"></span>
+                        {{ category.assignee }}
+                      </span>
+                    }
                   }
                 </div>
               }
@@ -288,9 +300,49 @@
                 <mat-icon>add</mat-icon>
               </button>
             </div>
-            <p class="add-hint">Avsluta med <strong>:</strong> för att skapa en rubrik.</p>
+            <p class="add-hint">
+              Avsluta med <strong>:</strong> för en rubrik, eller <strong>&#64;Namn</strong> för att sätta ansvarig.
+            </p>
           }
         </div>
+      }
+
+      <!-- ─── Per ansvarig ───────────────────────────── -->
+      @if ((workspace.mode ?? 'counter') === 'checkbox' && !editMode) {
+        @let sum = summary(workspace.categories);
+        @if (sum.people.length) {
+          <div class="assignee-summary">
+            <p class="assignee-summary-title">Per ansvarig</p>
+            @for (p of sum.people; track p.name) {
+              <button class="assignee-row"
+                      [class.active]="isFilteringOn(p.name)"
+                      [attr.aria-pressed]="isFilteringOn(p.name)"
+                      (click)="toggleAssigneeFilter(p.name)">
+                <span class="assignee-dot" [style.background]="assigneeColor(p.name)"></span>
+                <span class="assignee-row-name">{{ p.name }}</span>
+                <span class="assignee-row-count" [class.done]="p.checked === p.total">
+                  {{ p.checked }} av {{ p.total }} klara
+                </span>
+              </button>
+            }
+            @if (sum.unassigned) {
+              <button class="assignee-row"
+                      [class.active]="isFilteringUnassigned()"
+                      [attr.aria-pressed]="isFilteringUnassigned()"
+                      (click)="toggleUnassignedFilter()">
+                <span class="assignee-dot assignee-dot-none"></span>
+                <span class="assignee-row-name">Ofördelat</span>
+                <span class="assignee-row-count">{{ sum.unassigned }} kvar</span>
+              </button>
+            }
+            @if (assigneeFilter) {
+              <button class="assignee-clear" (click)="assigneeFilter = null">
+                <mat-icon>close</mat-icon>
+                Visa alla igen
+              </button>
+            }
+          </div>
+        }
       }
 
       @if (canAccessSettings$ | async) {
