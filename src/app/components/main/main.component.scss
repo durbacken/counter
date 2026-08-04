@@ -454,29 +454,16 @@
   button { flex-shrink: 0; }
 }
 
-.add-hint {
-  font-size: 11px;
-  color: var(--text-secondary);
-  margin: 0;
-  padding: 0 16px 4px;
-  line-height: 1.5;
-
-  strong { font-weight: 700; }
-
-  /* Genvägarna är för den som redan förstått grundfallet — dämpade så att
-     förklaringen ovanför är den som läses först. */
-  &.add-hint-shortcut {
-    opacity: 0.75;
-    padding-bottom: 12px;
-  }
-}
-
 /* Två likvärdiga knappar på egen rad. Inline blev för trångt på 375 px när
-   båda skulle ha läsbara etiketter. */
+   båda skulle ha läsbara etiketter.
+
+   Ingen hjälptext här längre: knapparna säger vad de gör, och en rad om
+   @-genvägen blev direkt missvisande intill Rubrik-knappen — etiketter finns
+   bara på punkter. Genvägen står i etikettdialogen och i textvyn istället. */
 .add-actions {
   display: flex;
   gap: 8px;
-  padding: 2px 16px 10px;
+  padding: 2px 16px 12px;
 
   .add-action {
     flex: 1;

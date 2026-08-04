@@ -643,7 +643,13 @@ export class MainComponent {
 
   /** "Rubrik"-knappen — samma resultat som att avsluta med kolon. */
   addInlineSection(categories: Category[]): void {
-    const name = this.newInlineCategoryName.trim().replace(/:$/, '').trim();
+    // Rubriker har ingen etikett, så en avslutande sigil måste bort. Annars
+    // blir "Mat @Andreas" en rubrik som heter just det.
+    const name = this.newInlineCategoryName
+      .trim()
+      .replace(/\s+[@#]\S+$/, '')
+      .replace(/:$/, '')
+      .trim();
     if (!name) return;
     const section: Category = { id: crypto.randomUUID(), name, count: 0, isSection: true };
     this.workspaceService.updateCategories(this.workspaceId, [...categories, section]);

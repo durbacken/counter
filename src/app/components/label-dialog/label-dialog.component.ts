@@ -70,6 +70,14 @@ export interface LabelDialogData {
           }
         </mat-autocomplete>
       </mat-form-field>
+
+      <!-- Genvägen bodde tidigare under tilläggsfältet, men blev missvisande
+           intill Rubrik-knappen: rubriker kan inte ha etikett. Här är den
+           däremot i sitt sammanhang. -->
+      <p class="shortcut-tip">
+        Tips: du kan skriva <code>&#64;Namn</code> eller <code>#Namn</code> sist när du
+        lägger till en punkt, så sätts {{ data.labelName.toLowerCase() }} direkt.
+      </p>
     </mat-dialog-content>
     <mat-dialog-actions align="end">
       @if (data.current) {
@@ -115,6 +123,18 @@ export interface LabelDialogData {
     .clear-btn {
       margin-right: auto;
       mat-icon { font-size: 18px; width: 18px; height: 18px; }
+    }
+
+    .shortcut-tip {
+      font-size: 11px;
+      color: var(--text-secondary);
+      line-height: 1.5;
+      margin: 4px 0 0;
+
+      code {
+        font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+        color: var(--text-primary);
+      }
     }
   `]
 })
