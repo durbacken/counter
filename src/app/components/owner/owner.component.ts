@@ -20,6 +20,8 @@ interface UserProfile {
   uid: string;
   email: string;
   displayName: string | null;
+  /** Senast appen öppnades — stämplas av AuthService.touchLastSeen. */
+  lastSeenAt: Date | null;
 }
 
 interface WorkspaceSummary {
@@ -84,11 +86,16 @@ export class OwnerComponent implements OnInit {
         getDocs(collection(this.firestore, 'workspaces')),
       ]);
 
-      const users: UserProfile[] = usersSnap.docs.map(d => ({
-        uid: d.id,
-        email: d.data()['email'] ?? '',
-        displayName: d.data()['displayName'] ?? null,
-      }));
+      const users: UserProfile[] = usersSnap.docs.map(d => {
+        const seen = d.data()['lastSeenAt'];
+        return {
+          uid: d.id,
+          email: d.data()['email'] ?? '',
+          displayName: d.data()['displayName'] ?? null,
+          // Saknas för alla som inte öppnat appen sedan fältet infördes.
+          lastSeenAt: seen?.toDate?.() ?? (seen ? new Date(seen) : null),
+        };
+      });
 
       const workspaces = workspacesSnap.docs.map(d => ({
         ...(d.data() as Workspace),
@@ -172,9 +179,12 @@ export class OwnerComponent implements OnInit {
           workspaces: workspaceSummaries,
         };
       }).sort((a, b) => {
-        if (!a.lastActivityAt) return 1;
-        if (!b.lastActivityAt) return -1;
-        return b.lastActivityAt.getTime() - a.lastActivityAt.getTime();
+        // Sorterat på senast i appen — det är den fråga en användarlista svarar
+        // på. Avbockningar är en delmängd av det och en dålig proxy: någon kan
+        // bygga en hel lista utan att bocka av något.
+        const seen = (u: UserStats) => u.lastSeenAt?.getTime() ?? 0;
+        const acted = (u: UserStats) => u.lastActivityAt?.getTime() ?? 0;
+        return (seen(b) - seen(a)) || (acted(b) - acted(a));
       });
 
       this.refreshedAt = new Date();

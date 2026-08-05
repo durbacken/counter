@@ -35,6 +35,10 @@ export class DevAuthService {
   }
   async sendPasswordReset(_email: string): Promise<void> {}
   async signInAsGuest(): Promise<void> {}
+  /** Dev-läget har ingen Firestore att stämpla i. */
+  touchLastSeen(): Promise<void> {
+    return Promise.resolve();
+  }
 
   async signOut(): Promise<void> {
     this.userSubject.next(null);

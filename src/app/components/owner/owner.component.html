@@ -42,8 +42,11 @@
                 <span class="user-name">{{ s.displayName || s.email.split('@')[0] }}</span>
                 <span class="user-email">{{ s.email }}</span>
               </div>
-              <div class="user-activity-badge" [class.active]="s.lastActivityAt">
-                {{ timeAgo(s.lastActivityAt) }}
+              <!-- Badgen är "senast i appen". Avbockningar visas separat nedan
+                   och är medvetet inte samma sak — den siffran rör sig bara när
+                   någon ändrar ett värde, inte när de bygger eller läser en lista. -->
+              <div class="user-activity-badge" [class.active]="s.lastSeenAt">
+                {{ timeAgo(s.lastSeenAt) }}
               </div>
               <mat-icon class="expand-icon" [class.expanded]="expandedUids.has(s.uid)">expand_more</mat-icon>
             </div>
@@ -64,12 +67,15 @@
               </div>
             </div>
 
-            @if (s.lastActivityWorkspace) {
-              <p class="last-activity-ws">
-                <mat-icon class="activity-icon">history</mat-icon>
-                {{ s.lastActivityWorkspace }}
-              </p>
-            }
+            <p class="last-activity-ws">
+              <mat-icon class="activity-icon">check_box</mat-icon>
+              @if (s.lastActivityAt) {
+                Senaste avbockning: {{ timeAgo(s.lastActivityAt) }}
+                @if (s.lastActivityWorkspace) { · {{ s.lastActivityWorkspace }} }
+              } @else {
+                Ingen avbockning ännu
+              }
+            </p>
 
             <!-- ── Collapsible workspace list ── -->
             @if (expandedUids.has(s.uid) && s.workspaces.length > 0) {

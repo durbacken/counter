@@ -4,7 +4,7 @@ import { Auth, GoogleAuthProvider, User, authState, createUserWithEmailAndPasswo
 import { environment } from '../../environments/environment';
 import {
   Firestore, collection, doc, getDocs, query,
-  setDoc, updateDoc, where, arrayUnion
+  serverTimestamp, setDoc, updateDoc, where, arrayUnion
 } from '@angular/fire/firestore';
 
 @Injectable({ providedIn: 'root' })
@@ -84,11 +84,45 @@ export class AuthService {
     await setDoc(doc(this.firestore, 'users', user.uid), {
       email: user.email,
       displayName: user.displayName,
-      photoURL: user.photoURL
+      photoURL: user.photoURL,
+      lastSeenAt: serverTimestamp(),
     }, { merge: true });
 
     // Process any pending invites for this email address
     await this.processPendingInvites(user);
+  }
+
+  private lastSeenWrittenAt = 0;
+  /** En halvtimme mellan skrivningar räcker gott för "senast i appen". */
+  private readonly LAST_SEEN_THROTTLE_MS = 30 * 60 * 1000;
+
+  /**
+   * Stämplar `lastSeenAt` på användarens profil.
+   *
+   * Måste anropas när appen öppnas, inte bara vid inloggning: `onSignIn` körs
+   * bara vid en uttrycklig inloggning, och en installerad PWA behåller sin
+   * session i månader. Utan detta hade värdet visat när lösenordet senast
+   * skrevs in, vilket är något helt annat än senast använd.
+   *
+   * Anonyma gäster hoppas över — de har ingen profil, och att skapa en åt dem
+   * hade fyllt användarlistan med rader utan e-post.
+   */
+  async touchLastSeen(): Promise<void> {
+    const user = this.auth.currentUser;
+    if (!user || user.isAnonymous) return;
+    const now = Date.now();
+    if (now - this.lastSeenWrittenAt < this.LAST_SEEN_THROTTLE_MS) return;
+    this.lastSeenWrittenAt = now;
+    try {
+      await setDoc(
+        doc(this.firestore, 'users', user.uid),
+        { lastSeenAt: serverTimestamp() },
+        { merge: true },
+      );
+    } catch (e) {
+      // Rent statistikvärde — får aldrig störa användningen av appen.
+      console.debug('touchLastSeen failed:', e);
+    }
   }
 
   private async processPendingInvites(user: User): Promise<void> {

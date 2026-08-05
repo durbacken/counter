@@ -4,6 +4,7 @@ import { SwUpdate } from '@angular/service-worker';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { MatIconModule } from '@angular/material/icon';
 import { InstallBannerComponent } from './components/install-banner/install-banner.component';
+import { AuthService } from './services/auth.service';
 import { interval } from 'rxjs';
 
 @Component({
@@ -45,28 +46,37 @@ import { interval } from 'rxjs';
 export class AppComponent implements OnInit, OnDestroy {
   private readonly swUpdate = inject(SwUpdate);
   private readonly snackbar = inject(MatSnackBar);
+  private readonly auth = inject(AuthService);
 
   readonly offline = signal(!navigator.onLine);
 
   private readonly onOnline  = () => this.offline.set(false);
   private readonly onOffline = () => this.offline.set(true);
+
+  /**
+   * iOS fryser en installerad PWA så fort den hamnar i bakgrunden, så att komma
+   * tillbaka i förgrunden är hur en hemskärmsapp i praktiken startar. Både
+   * uppdateringskontrollen och "senast i appen" hänger därför på detta.
+   */
   private readonly onVisible = () => {
-    if (document.visibilityState === 'visible') this.checkForUpdate();
+    if (document.visibilityState !== 'visible') return;
+    this.auth.touchLastSeen();
+    if (this.swUpdate.isEnabled) this.checkForUpdate();
   };
 
   ngOnInit(): void {
     window.addEventListener('online',  this.onOnline);
     window.addEventListener('offline', this.onOffline);
+    document.addEventListener('visibilitychange', this.onVisible);
+
+    // Måste stämplas när appen öppnas, inte vid inloggning: onSignIn körs bara
+    // vid en uttrycklig inloggning och en installerad PWA behåller sin session
+    // i månader. Egen strypning i AuthService.
+    this.auth.touchLastSeen();
 
     if (isDevMode() || !this.swUpdate.isEnabled) return;
 
-    // iOS fryser en installerad PWA så fort den hamnar i bakgrunden, så
-    // intervallet nedan hinner sällan ticka. Kontrollera därför direkt vid
-    // start och varje gång appen plockas fram igen — det är den vägen en
-    // hemskärms-app i praktiken "startar".
     this.checkForUpdate();
-    document.addEventListener('visibilitychange', this.onVisible);
-
     interval(15 * 60 * 1000).subscribe(() => this.checkForUpdate());
 
     this.swUpdate.versionUpdates.subscribe(event => {
