@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="sv">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Lillejul Secret Santa</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600&family=Nunito:wght@400;700&display=swap">
+<style>
+/* Layout: ett centrerat kort som ett hopvikt julkort, viks upp med en knapp */
+:root {
+  --bg: #f3f6f2;
+  --card: #ffffff;
+  --fg: #1f2a24;
+  --muted: #5b6b62;
+  --accent: #b3262d;
+  --pine: #1f5c45;
+  --line: #d8e1db;
+  --display: "Fraunces", Georgia, serif;
+  --body: "Nunito", system-ui, sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #111915; --card: #1a2620; --fg: #eef3ef; --muted: #a3b5aa;
+    --accent: #e8585e; --pine: #6fc3a0; --line: #2c3b33; color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #111915; --card: #1a2620; --fg: #eef3ef; --muted: #a3b5aa;
+  --accent: #e8585e; --pine: #6fc3a0; --line: #2c3b33; color-scheme: dark;
+}
+body { margin: 0; box-sizing: border-box;
+  background: var(--bg); color: var(--fg); font-family: var(--body); font-size: 1.05rem;
+  min-height: 100vh; display: grid; place-items: center;
+  padding-block: 2rem;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+}
+.card {
+  background: var(--card); border: 1px solid var(--line); border-radius: 18px;
+  max-width: 26rem; width: 100%; padding: 2rem 1.6rem; text-align: center;
+  display: grid; gap: 1rem; border-top: 6px solid var(--accent);
+}
+.eyebrow { text-transform: uppercase; letter-spacing: .12em; font-size: .75rem; color: var(--pine); font-weight: 700; }
+h1 { font-family: var(--display); font-weight: 600; font-size: 1.9rem; margin: 0; text-wrap: balance; }
+p { margin: 0; color: var(--muted); line-height: 1.5; }
+.name { font-family: var(--display); font-size: 2.6rem; color: var(--accent); margin: .2rem 0; overflow-wrap: anywhere; }
+button {
+  font: inherit; font-weight: 700; background: var(--pine); color: var(--card);
+  border: 0; border-radius: 999px; padding: .85rem 1.6rem; cursor: pointer; justify-self: center;
+}
+button:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
+.rules { border-top: 1px dashed var(--line); padding-top: 1rem; font-size: .9rem; }
+</style>
+
+</head>
+<body>
+<main class="card" id="card">
+  <div class="eyebrow">Lillejul 2026 · Secret Santa</div>
+  <div id="view"></div>
+</main>
+
+<script>
+const KEY = "lillejul-tomten-2026";
+function decode(hex) {
+  if (!/^[0-9a-f]+$/.test(hex) || hex.length % 2) return null;
+  const bytes = new Uint8Array(hex.length / 2);
+  for (let i = 0; i < bytes.length; i++) {
+    bytes[i] = parseInt(hex.substr(i * 2, 2), 16) ^ KEY.charCodeAt(i % KEY.length);
+  }
+  try {
+    const parts = new TextDecoder("utf-8", { fatal: true }).decode(bytes).split("|");
+    return parts.length === 3 && parts[0] === "ss" ? { giver: parts[1], receiver: parts[2] } : null;
+  } catch { return null; }
+}
+function esc(s) { return s.replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c])); }
+
+function render() {
+  const view = document.getElementById("view");
+  const data = decode(location.hash.slice(1));
+  if (!data) {
+    view.innerHTML = `<div style="display:grid;gap:1rem">
+      <h1>Här visas din hemliga person</h1>
+      <p>Öppna den personliga länk du fick i ditt meddelande. Varje länk visar bara en persons lapp.</p></div>`;
+    return;
+  }
+  view.innerHTML = `<div style="display:grid;gap:1rem">
+    <h1>Hej ${esc(data.giver)}!</h1>
+    <p>Se till att ingen tittar över axeln. Tryck sedan på knappen.</p>
+    <button id="open" type="button">Visa vem jag köper till</button></div>`;
+  document.getElementById("open").addEventListener("click", () => {
+    view.innerHTML = `<div style="display:grid;gap:1rem">
+      <h1>Hej ${esc(data.giver)}!</h1>
+      <p>Du ska köpa en julklapp till</p>
+      <div class="name">${esc(data.receiver)}</div>
+      <p class="rules">Runt 100 kr. Slå in den och skriv bara mottagarens namn på paketet, inte ditt eget.
+      På lillejul får alla gissa vem paketet kommer från. Berätta inte för någon!</p></div>`;
+  });
+}
+render();
+addEventListener("hashchange", render);
+</script>
+</body>
+</html>
