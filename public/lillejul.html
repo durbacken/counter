@@ -94,7 +94,9 @@ function render() {
       <p>Du ska köpa en julklapp till</p>
       <div class="name">${esc(data.receiver)}</div>
       <p class="rules">Runt 100 kr. Slå in den och skriv bara mottagarens namn på paketet, inte ditt eget.
-      På lillejul får alla gissa vem paketet kommer från. Berätta inte för någon!</p></div>`;
+      På lillejul får alla gissa vem paketet kommer från. Berätta inte för någon!</p>
+      <button id="close" type="button">Stäng</button></div>`;
+    document.getElementById("close").addEventListener("click", render);
   });
 }
 render();
